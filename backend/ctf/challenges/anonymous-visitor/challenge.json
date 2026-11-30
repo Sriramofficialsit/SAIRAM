@@ -1,0 +1,23 @@
+{
+  "slug": "anonymous-visitor",
+  "title": "Network: Anonymous Visitor",
+  "category": "network",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 100,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "nmap shows which services the server runs. Port 21 is FTP, a service for sharing files." },
+    { "cost": 15, "text": "Many FTP servers let anyone in with the user name anonymous and any password (traditionally an email address). Connect with: ftp files.test" },
+    { "cost": 15, "text": "Inside ftp: ls lists files, cd FOLDER moves, get FILE downloads a file to your machine. Then bye, and cat the file." }
+  ],
+  "objectives": [
+    { "id": "login-anonymous", "text": "Log in to the file server without an account" },
+    { "id": "download-flag", "text": "Download the file with the flag" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["network", "terminal", "ftp", "anonymous-login", "beginner"],
+  "related": ["knock-knock", "read-the-headers"],
+  "enabled": true
+}

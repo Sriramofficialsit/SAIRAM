@@ -1,0 +1,21 @@
+{
+  "slug": "robots-know-best",
+  "title": "Robots Know Best",
+  "category": "web",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 100,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 10, "text": "Search engines read one special file at the root of every site before crawling it." },
+    { "cost": 15, "text": "Open /robots.txt. A Disallow line tells crawlers where not to go, and tells you where to look." }
+  ],
+  "objectives": [
+    { "id": "explore", "text": "Look around the bookshop's website" },
+    { "id": "hidden-folder", "text": "Find the folder the developer tried to hide" }
+  ],
+  "files": [],
+  "author": "sriram",
+  "tags": ["recon", "robots.txt", "beginner"],
+  "enabled": true
+}

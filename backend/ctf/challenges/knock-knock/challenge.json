@@ -1,0 +1,23 @@
+{
+  "slug": "knock-knock",
+  "title": "Network: Knock Knock",
+  "category": "network",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 75,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "nmap HOST lists the open ports of a host. By default it only checks the most common ports, though." },
+    { "cost": 10, "text": "nmap -p- HOST checks all 65535 ports." },
+    { "cost": 15, "text": "nc HOST PORT connects to a port and shows what the service there says." }
+  ],
+  "objectives": [
+    { "id": "scan-all", "text": "Find the open port that a normal scan misses" },
+    { "id": "knock", "text": "Connect to it" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["network", "terminal", "nmap", "ports", "netcat", "beginner"],
+  "related": ["anonymous-visitor", "read-the-headers"],
+  "enabled": true
+}

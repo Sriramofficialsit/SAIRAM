@@ -1,0 +1,22 @@
+{
+  "slug": "needle-in-a-haystack",
+  "title": "Linux: Needle in a Haystack",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 75,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "The log is far too long to read with cat. head shows its first lines, and wc -l counts how many there are." },
+    { "cost": 15, "text": "grep WORD FILE prints only the lines that contain WORD. Every flag starts with CTF." }
+  ],
+  "objectives": [
+    { "id": "open-log", "text": "Take a look at the server log" },
+    { "id": "search-log", "text": "Search the log instead of reading all of it" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "grep", "logs", "beginner"],
+  "related": ["lost-and-found", "running-secrets"],
+  "enabled": true
+}

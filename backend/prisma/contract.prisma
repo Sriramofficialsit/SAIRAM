@@ -1,0 +1,388 @@
+// use prisma-8
+// Contract inferred from the live database schema.
+// Edit as needed, then run `prisma contract emit`.
+
+model Admins {
+  id                           Uuid                           @id(map: "admins_pkey") @default(dbgenerated("gen_random_uuid()"))
+  name                         VarChar(100)
+  email                        VarChar(255)                   @unique(map: "admins_email_key")
+  passwordHash                 String                         @map("password_hash")
+  isEmailVerified              Boolean                        @default(false) @map("is_email_verified")
+  createdAt                    Timestamptz?                     @default(now()) @map("created_at")
+  updatedAt                    Timestamptz?                     @default(now()) @map("updated_at")
+  username                     VarChar(30)?                   @unique(map: "admins_username_key")
+  adminRole                    VarChar(20)                    @default("admin") @map("admin_role")
+  tokenVersion                 Int                            @default(0) @map("token_version")
+  adminEmailVerificationTokens AdminEmailVerificationTokens[]
+
+  @@index(expression: "lower(username::text)", map: "admins_username_lower_key", unique: true)
+  @@check(expression: "((admin_role)::text = ANY ((ARRAY['admin'::character varying, 'superior_admin'::character varying])::text[]))", map: "admins_admin_role_check")
+}
+
+model AdminEmailVerificationTokens {
+  id        Uuid       @id(map: "admin_email_verification_tokens_pkey") @default(dbgenerated("gen_random_uuid()"))
+  adminId   Uuid       @map("admin_id")
+  token     String     @unique(map: "admin_email_verification_tokens_token_key")
+  expiresAt Timestamptz  @map("expires_at")
+  createdAt Timestamptz? @default(now()) @map("created_at")
+  admin     Admins     @relation(fields:[adminId], references:[id], onDelete: Cascade, map: "admin_email_verification_tokens_admin_id_fkey", index: false)
+
+  @@index([adminId], map: "admin_email_verification_tokens_admin_id_idx")
+  @@map("admin_email_verification_tokens")
+}
+
+model Colleges {
+  id          Uuid         @id(map: "colleges_pkey") @default(dbgenerated("gen_random_uuid()"))
+  collegeName VarChar(200) @unique(map: "colleges_college_name_key") @map("college_name")
+  createdAt   Timestamptz?   @default(now()) @map("created_at")
+
+  @@map("colleges")
+}
+
+model Organizations {
+  id        Uuid         @id(map: "organizations_pkey") @default(dbgenerated("gen_random_uuid()"))
+  name      VarChar(200) @unique(map: "organizations_name_key")
+  type      VarChar(20)  @map("type")
+  status    VarChar(20)  @default("active") @map("status")
+  createdAt Timestamptz?   @default(now()) @map("created_at")
+  updatedAt Timestamptz?   @default(now()) @map("updated_at")
+  members   Organisation[]
+
+
+  @@check(expression: "((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[]))", map: "ck_organization_status_v1")
+  @@check(expression: "((type)::text = ANY ((ARRAY['college'::character varying, 'company'::character varying])::text[]))", map: "ck_organization_type_v1")
+  @@map("organizations")
+}
+
+model OrganizationSuspendedMembers {
+  id             Uuid        @id(map: "org_suspended_members_pkey") @default(dbgenerated("gen_random_uuid()"))
+  organizationId Uuid        @map("organization_id")
+  userId         Uuid        @map("user_id")
+  userTable      VarChar(50) @map("user_table")
+  suspendedAt    Timestamptz?  @default(now()) @map("suspended_at")
+
+  @@unique([organizationId, userId], map: "uq_org_suspended_user")
+  @@map("organization_suspended_members")
+}
+
+model EmailVerificationTokens {
+  id        Uuid        @id(map: "email_verification_tokens_pkey") @default(dbgenerated("gen_random_uuid()"))
+  userId    Uuid        @map("user_id")
+  token     String      @unique(map: "email_verification_tokens_token_key")
+  expiresAt Timestamptz   @map("expires_at")
+  createdAt Timestamptz?  @default(now()) @map("created_at")
+  userType  VarChar(20) @default("learner") @map("user_type")
+
+
+  @@index([userId], map: "email_verification_tokens_user_id_idx")
+  @@check(expression: "((user_type)::text = ANY ((ARRAY['learner'::character varying, 'student'::character varying, 'faculty'::character varying, 'professional'::character varying, 'recruiter'::character varying])::text[]))", map: "email_verification_tokens_user_type_check")
+  @@map("email_verification_tokens")
+}
+
+model LoginOtps {
+  id             Uuid        @id(map: "login_otps_pkey") @default(dbgenerated("gen_random_uuid()"))
+  accountId      Uuid        @map("account_id")
+  otp            String
+  accountType    VarChar(20) @map("account_type")
+  expiresAt      Timestamptz   @map("expires_at")
+  createdAt      Timestamptz?  @default(now()) @map("created_at")
+  loginTokenHash String      @unique(map: "login_otps_login_token_hash_key") @map("login_token_hash")
+  attempts       Int         @default(0)
+  resendCount    Int         @default(0) @map("resend_count")
+  lastSentAt     Timestamptz @default(now()) @map("last_sent_at")
+
+
+  @@index([accountId, accountType], map: "login_otps_account_idx")
+  @@check(expression: "((account_type)::text = ANY ((ARRAY['user'::character varying, 'admin'::character varying])::text[]))", map: "login_otps_account_type_check")
+  @@map("login_otps")
+}
+
+model Organisation {
+  id                     Uuid          @id(map: "organisation_pkey") @default(dbgenerated("gen_random_uuid()"))
+  email                  VarChar(255)  @unique(map: "organisation_email_key")
+  passwordHash           String        @map("password_hash")
+  isEmailVerified        Boolean       @default(false) @map("is_email_verified")
+  createdAt              Timestamptz?    @default(now()) @map("created_at")
+  updatedAt              Timestamptz?    @default(now()) @map("updated_at")
+  pendingEmail           VarChar(255)? @map("pending_email")
+  emailChangeToken       String?       @map("email_change_token")
+  emailChangeExpiresAt   Timestamptz?    @map("email_change_expires_at")
+  emailChangeReportToken String?       @map("email_change_report_token")
+  username               VarChar(30)   @unique(map: "organisation_username_key")
+  currentStatus          VarChar(30)   @default("active") @map("current_status")
+  userType               VarChar(20)   @default("student") @map("user_type")
+  lastActiveAt           Timestamptz?    @default(now()) @map("last_active_at")
+  collegeName            VarChar(150)? @map("college_name")
+  organizationId         Uuid?         @map("organization_id")
+  organization           Organizations? @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "fk_organisation_organization_id", index: false)
+  department             VarChar(100)?
+  contactNumber          VarChar(20)?  @map("contact_number")
+  year                   VarChar(20)?
+  designation            VarChar(150)?
+  linkedinProfile        String?       @map("linkedin_profile")
+  tokenVersion           Int           @default(0) @map("token_version")
+
+  @@index([emailChangeReportToken], map: "organisation_email_change_report_token_idx", where: "(email_change_report_token IS NOT NULL)")
+  @@index([emailChangeToken], map: "organisation_email_change_token_idx", where: "(email_change_token IS NOT NULL)")
+  @@index([organizationId], map: "organisation_organization_id_idx")
+  @@index([pendingEmail], map: "organisation_pending_email_idx", where: "(pending_email IS NOT NULL)")
+  @@index(expression: "lower(username::text)", map: "organisation_username_lower_key", unique: true)
+  @@check(expression: "((user_type)::text = ANY ((ARRAY['student'::character varying, 'faculty'::character varying])::text[]))", map: "organisation_user_type_check")
+  @@map("organisation")
+}
+
+model PasswordResetTokens {
+  id        Uuid        @id(map: "password_reset_tokens_pkey") @default(dbgenerated("gen_random_uuid()"))
+  userId    Uuid        @map("user_id")
+  token     String      @unique(map: "password_reset_tokens_token_key")
+  expiresAt Timestamptz   @map("expires_at")
+  createdAt Timestamptz?  @default(now()) @map("created_at")
+  userType  VarChar(20) @default("learner") @map("user_type")
+
+
+  @@index([userId], map: "password_reset_tokens_user_id_idx")
+  @@check(expression: "((user_type)::text = ANY ((ARRAY['learner'::character varying, 'student'::character varying, 'faculty'::character varying, 'professional'::character varying, 'recruiter'::character varying])::text[]))", map: "password_reset_tokens_user_type_check")
+  @@map("password_reset_tokens")
+}
+
+model Professionals {
+  id              Uuid          @id(map: "professionals_pkey") @default(dbgenerated("gen_random_uuid()"))
+  name            VarChar(100)
+  username        VarChar(30)   @unique(map: "professionals_username_key")
+  email           VarChar(255)  @unique(map: "professionals_email_key")
+  passwordHash    String        @map("password_hash")
+  contactNumber   VarChar(20)?  @map("contact_number")
+  userType        VarChar(20)   @map("user_type")
+  companyName     VarChar(150)? @map("company_name")
+  designation     VarChar(255)?
+  isEmailVerified Boolean       @default(false) @map("is_email_verified")
+  createdAt       Timestamptz?    @default(now()) @map("created_at")
+  updatedAt       Timestamptz?    @default(now()) @map("updated_at")
+  currentStatus   VarChar(30)   @default("active") @map("current_status")
+  lastActiveAt    Timestamptz?    @default(now()) @map("last_active_at")
+  fullName        VarChar(100)? @map("full_name")
+  linkedinProfile String?       @map("linkedin_profile")
+  tokenVersion    Int           @default(0) @map("token_version")
+  pendingEmail           VarChar(255)? @map("pending_email")
+  emailChangeToken       String?       @map("email_change_token")
+  emailChangeExpiresAt   Timestamptz?    @map("email_change_expires_at")
+  emailChangeReportToken String?       @map("email_change_report_token")
+
+
+  @@index([emailChangeReportToken], map: "professionals_email_change_report_token_idx", where: "(email_change_report_token IS NOT NULL)")
+  @@index([emailChangeToken], map: "professionals_email_change_token_idx", where: "(email_change_token IS NOT NULL)")
+  @@index([pendingEmail], map: "professionals_pending_email_idx", where: "(pending_email IS NOT NULL)")
+  @@index(expression: "lower(username::text)", map: "professionals_username_lower_key", unique: true)
+  @@check(expression: "((designation)::text = ANY ((ARRAY['HR'::character varying, 'Technical'::character varying, 'Management'::character varying, 'Talent Acquisition'::character varying])::text[]))", map: "professionals_designation_check")
+  @@check(expression: "((user_type)::text = ANY ((ARRAY['professional'::character varying, 'recruiter'::character varying])::text[]))", map: "professionals_user_type_check")
+}
+
+model UserProfiles {
+  id           Uuid         @id(map: "user_profiles_pkey") @default(dbgenerated("gen_random_uuid()"))
+  userId       Uuid         @unique(map: "user_profiles_user_id_key") @map("user_id")
+  bio          String?
+  profileImage String?      @map("profile_image")
+  phoneNumber  VarChar(20)? @map("phone_number")
+  githubUrl    Jsonb?       @map("github_url")
+  linkedinUrl  Jsonb?       @map("linkedin_url")
+  createdAt    Timestamptz?   @default(now()) @map("created_at")
+  updatedAt    Timestamptz?   @default(now()) @map("updated_at")
+
+  @@map("user_profiles")
+}
+
+model Users {
+  id                     Uuid          @id(map: "users_pkey") @default(dbgenerated("gen_random_uuid()"))
+  username               VarChar(30)   @unique(map: "users_username_key")
+  email                  VarChar(255)  @unique(map: "users_email_key")
+  passwordHash           String        @map("password_hash")
+  contactNumber          VarChar(20)?  @map("contact_number")
+  isEmailVerified        Boolean       @default(false) @map("is_email_verified")
+  currentStatus          VarChar(30)   @default("active") @map("current_status")
+  lastActiveAt           Timestamptz?    @default(now()) @map("last_active_at")
+  pendingEmail           VarChar(255)? @map("pending_email")
+  emailChangeToken       String?       @map("email_change_token")
+  emailChangeExpiresAt   Timestamptz?    @map("email_change_expires_at")
+  emailChangeReportToken String?       @map("email_change_report_token")
+  createdAt              Timestamptz?    @default(now()) @map("created_at")
+  updatedAt              Timestamptz?    @default(now()) @map("updated_at")
+  currentlyDoing         VarChar(150)? @map("currently_doing")
+  linkedinProfile        String?       @map("linkedin_profile")
+  tokenVersion           Int           @default(0) @map("token_version")
+
+  @@index([emailChangeReportToken], map: "users_email_change_report_token_idx", where: "(email_change_report_token IS NOT NULL)")
+  @@index([emailChangeToken], map: "users_email_change_token_idx", where: "(email_change_token IS NOT NULL)")
+  @@index([pendingEmail], map: "users_pending_email_idx", where: "(pending_email IS NOT NULL)")
+  @@index(expression: "lower(username::text)", map: "users_username_lower_key", unique: true)
+  @@check(expression: "((currently_doing)::text = ANY ((ARRAY['Student'::character varying, 'Freelancer'::character varying, 'Job seeking'::character varying, 'Other'::character varying])::text[]))", map: "users_currently_doing_check")
+}
+
+model LabProgress {
+  accountId     Uuid         @map("account_id")
+  accountType   VarChar(20)  @map("account_type")
+  labSlug       VarChar(60)  @map("lab_slug")
+  status        VarChar(20)  @default("in_progress")
+  hintsRevealed Int          @default(0) @map("hints_revealed")
+  hintPenalty   Int          @default(0) @map("hint_penalty")
+  attempts      Int          @default(0)
+  score         Int?
+  state         Jsonb        @default(dbgenerated("'{}'::jsonb"))
+  startedAt     Timestamptz  @default(now()) @map("started_at")
+  completedAt   Timestamptz? @map("completed_at")
+  updatedAt     Timestamptz  @default(now()) @map("updated_at")
+
+  @@id([accountId, accountType, labSlug], map: "lab_progress_pkey")
+
+
+
+
+  @@index([labSlug, status], map: "lab_progress_lab_slug_idx")
+  @@check(expression: "((account_type)::text = ANY ((ARRAY['learner'::character varying, 'organisation'::character varying, 'professionals'::character varying])::text[]))", map: "lab_progress_account_type_check")
+  @@check(expression: "((status)::text = ANY ((ARRAY['in_progress'::character varying, 'completed'::character varying])::text[]))", map: "lab_progress_status_check")
+  @@map("lab_progress")
+}
+
+model CtfProgress {
+  accountId     Uuid         @map("account_id")
+  accountType   VarChar(20)  @map("account_type")
+  challengeSlug VarChar(60)  @map("challenge_slug")
+  status        VarChar(20)  @default("in_progress")
+  hintsRevealed Int          @default(0) @map("hints_revealed")
+  hintPenalty   Int          @default(0) @map("hint_penalty")
+  attempts      Int          @default(0)
+  score         Int?
+  state         Jsonb        @default(dbgenerated("'{}'::jsonb"))
+  startedAt     Timestamptz  @default(now()) @map("started_at")
+  solvedAt      Timestamptz? @map("solved_at")
+  updatedAt     Timestamptz  @default(now()) @map("updated_at")
+  replays        Int          @default(0)
+  replaySolvedAt Timestamptz? @map("replay_solved_at")
+
+  @@id([accountId, accountType, challengeSlug], map: "ctf_progress_pkey")
+  @@index([status, challengeSlug], map: "ctf_progress_status_idx")
+  @@check(expression: "((account_type)::text = ANY ((ARRAY['learner'::character varying, 'organisation'::character varying, 'professionals'::character varying])::text[]))", map: "ctf_progress_account_type_check")
+  @@check(expression: "((status)::text = ANY ((ARRAY['in_progress'::character varying, 'solved'::character varying])::text[]))", map: "ctf_progress_status_check")
+  @@check(expression: "(replays >= 0)", map: "ctf_progress_replays_check")
+  @@map("ctf_progress")
+}
+
+model CtfSubmissions {
+  id            Uuid        @id(map: "ctf_submissions_pkey") @default(dbgenerated("gen_random_uuid()"))
+  accountId     Uuid        @map("account_id")
+  accountType   VarChar(20) @map("account_type")
+  challengeSlug VarChar(60) @map("challenge_slug")
+  answerHash    VarChar(64) @map("answer_hash")
+  correct       Boolean
+  submittedAt   Timestamptz @default(now()) @map("submitted_at")
+  eventId       Uuid?       @map("event_id")
+  event         CtfEvents?  @relation(fields: [eventId], references: [id], onDelete: Cascade, map: "ctf_submissions_event_id_fkey", index: false)
+
+  @@index([accountId, accountType, submittedAt], map: "ctf_submissions_account_idx")
+  @@index([challengeSlug, answerHash], map: "ctf_submissions_challenge_idx")
+  @@check(expression: "((account_type)::text = ANY ((ARRAY['learner'::character varying, 'organisation'::character varying, 'professionals'::character varying])::text[]))", map: "ctf_submissions_account_type_check")
+  @@map("ctf_submissions")
+}
+
+model CtfEvents {
+  id             Uuid                   @id(map: "ctf_events_pkey") @default(dbgenerated("gen_random_uuid()"))
+  title          VarChar(120)
+  description    String                 @default("")
+  startsAt       Timestamptz            @map("starts_at")
+  endsAt         Timestamptz            @map("ends_at")
+  status         VarChar(20)            @default("draft")
+  organizationId Uuid?                  @map("organization_id")
+  minScore       Int                    @default(0) @map("min_score")
+  chatLockdown   Boolean                @default(false) @map("chat_lockdown")
+  createdBy      Uuid?                  @map("created_by")
+  publishedAt    Timestamptz?           @map("published_at")
+  createdAt      Timestamptz            @default(now()) @map("created_at")
+  updatedAt      Timestamptz            @default(now()) @map("updated_at")
+  challenges     CtfEventChallenges[]
+  participants   CtfEventParticipants[]
+  progress       CtfEventProgress[]
+  submissions    CtfSubmissions[]
+
+  @@index([status, startsAt], map: "ctf_events_status_idx")
+  @@check(expression: "((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying])::text[]))", map: "ctf_events_status_check")
+  @@check(expression: "(ends_at > starts_at)", map: "ctf_events_dates_check")
+  @@check(expression: "(min_score >= 0)", map: "ctf_events_min_score_check")
+  @@map("ctf_events")
+}
+
+model CtfEventChallenges {
+  eventId       Uuid        @map("event_id")
+  challengeSlug VarChar(60) @map("challenge_slug")
+  position      Int         @default(0)
+  event         CtfEvents   @relation(fields: [eventId], references: [id], onDelete: Cascade, map: "ctf_event_challenges_event_id_fkey", index: false)
+
+  @@id([eventId, challengeSlug], map: "ctf_event_challenges_pkey")
+  @@map("ctf_event_challenges")
+}
+
+model CtfEventParticipants {
+  eventId      Uuid        @map("event_id")
+  accountId    Uuid        @map("account_id")
+  accountType  VarChar(20) @map("account_type")
+  registeredAt Timestamptz @default(now()) @map("registered_at")
+  event        CtfEvents   @relation(fields: [eventId], references: [id], onDelete: Cascade, map: "ctf_event_participants_event_id_fkey", index: false)
+
+  @@id([eventId, accountId, accountType], map: "ctf_event_participants_pkey")
+  @@index([accountId, accountType], map: "ctf_event_participants_account_idx")
+  @@check(expression: "((account_type)::text = ANY ((ARRAY['learner'::character varying, 'organisation'::character varying, 'professionals'::character varying])::text[]))", map: "ctf_event_participants_account_type_check")
+  @@map("ctf_event_participants")
+}
+
+model CtfEventProgress {
+  eventId       Uuid         @map("event_id")
+  accountId     Uuid         @map("account_id")
+  accountType   VarChar(20)  @map("account_type")
+  challengeSlug VarChar(60)  @map("challenge_slug")
+  status        VarChar(20)  @default("in_progress")
+  hintsRevealed Int          @default(0) @map("hints_revealed")
+  hintPenalty   Int          @default(0) @map("hint_penalty")
+  attempts      Int          @default(0)
+  score         Int?
+  state         Jsonb        @default(dbgenerated("'{}'::jsonb"))
+  startedAt     Timestamptz  @default(now()) @map("started_at")
+  solvedAt      Timestamptz? @map("solved_at")
+  updatedAt     Timestamptz  @default(now()) @map("updated_at")
+  event         CtfEvents    @relation(fields: [eventId], references: [id], onDelete: Cascade, map: "ctf_event_progress_event_id_fkey", index: false)
+
+  @@id([eventId, accountId, accountType, challengeSlug], map: "ctf_event_progress_pkey")
+  @@index([eventId, status], map: "ctf_event_progress_status_idx")
+  @@check(expression: "((account_type)::text = ANY ((ARRAY['learner'::character varying, 'organisation'::character varying, 'professionals'::character varying])::text[]))", map: "ctf_event_progress_account_type_check")
+  @@check(expression: "((status)::text = ANY ((ARRAY['in_progress'::character varying, 'solved'::character varying])::text[]))", map: "ctf_event_progress_status_check")
+  @@map("ctf_event_progress")
+}
+
+model AccountProfiles {
+  accountId        Uuid         @map("account_id")
+  accountType      VarChar(20)  @map("account_type")
+  nickname         VarChar(32)
+  certificateName  VarChar(80)? @map("certificate_name")
+  visibility       VarChar(10)  @default("public")
+  showStats        Boolean      @default(true) @map("show_stats")
+  showAchievements Boolean      @default(true) @map("show_achievements")
+  showCertificates Boolean      @default(true) @map("show_certificates")
+  avatarUpdatedAt  Timestamptz? @map("avatar_updated_at")
+  guidelinesVersion    Int?         @map("guidelines_version")
+  guidelinesAcceptedAt Timestamptz? @map("guidelines_accepted_at")
+  dmPrivacy        VarChar(12)  @default("everyone") @map("dm_privacy")
+  createdAt        Timestamptz  @default(now()) @map("created_at")
+  updatedAt        Timestamptz  @default(now()) @map("updated_at")
+
+  @@id([accountId, accountType], map: "account_profiles_pkey")
+  @@index(expression: "lower(nickname::text)", map: "account_profiles_nickname_lower_key", unique: true)
+  @@check(expression: "((account_type)::text = ANY ((ARRAY['learner'::character varying, 'organisation'::character varying, 'professionals'::character varying])::text[]))", map: "account_profiles_account_type_check")
+  @@check(expression: "((visibility)::text = ANY ((ARRAY['public'::character varying, 'squadmates'::character varying, 'private'::character varying])::text[]))", map: "account_profiles_visibility_check")
+  @@check(expression: "((dm_privacy)::text = ANY ((ARRAY['everyone'::character varying, 'squadmates'::character varying, 'nobody'::character varying])::text[]))", map: "account_profiles_dm_privacy_check")
+  @@map("account_profiles")
+}
+
+model SchemaMigrations {
+  filename  String      @id(map: "schema_migrations_pkey")
+  checksum  String
+  appliedAt Timestamptz @default(now()) @map("applied_at")
+
+  @@map("schema_migrations")
+}

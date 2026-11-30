@@ -1,0 +1,22 @@
+{
+  "slug": "not-executable",
+  "title": "Linux: Not Executable",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 75,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "ls -l shows each file's permissions, like -rw-r--r--. An x in there means the file may be run (executed)." },
+    { "cost": 15, "text": "chmod +x FILE adds the execute permission to a file you own. Then run it with ./FILE." }
+  ],
+  "objectives": [
+    { "id": "make-executable", "text": "Give the script permission to run" },
+    { "id": "run-script", "text": "Run the script" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "permissions", "chmod", "beginner"],
+  "related": ["running-secrets", "ask-nicely"],
+  "enabled": true
+}

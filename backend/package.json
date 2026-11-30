@@ -1,0 +1,50 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "cluster": "pm2 start ecosystem.config.js",
+    "cluster:reload": "pm2 reload ecosystem.config.js",
+    "cluster:stop": "pm2 delete ecosystem.config.js",
+    "cluster:status": "pm2 status",
+    "cluster:logs": "pm2 logs cyberthulir-api",
+    "create-admin": "node scripts/createAdmin.js",
+    "db:setup": "node scripts/setup.js",
+    "db:reset": "node scripts/reset.js",
+    "db:seed": "node scripts/seed.js",
+    "db:migrate": "node scripts/migrate.js",
+    "db:check": "node scripts/db-check.js",
+    "doctor": "node scripts/doctor.js",
+    "ctf:check": "node scripts/ctf-check.js",
+    "ctf:hash": "node scripts/ctf-hash.js"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
+    "@prisma/orm-postgres": "^8.0.0-rc.11",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^7.7.0",
+    "nodemailer": "^10.0.3",
+    "pg": "^8.23.0",
+    "rate-limit-redis": "^6.0.1",
+    "redis": "^6.2.1"
+  },
+  "devDependencies": {
+    "prisma": "^8.0.0-rc.15"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "slug": "root-by-guesswork",
+  "title": "Linux: Root by Guesswork",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 100,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 10, "text": "Read every file in your home folder, and look closely at the welcome message shown when you logged in (cat /etc/motd shows it again)." },
+    { "cost": 15, "text": "The password is the company name followed by the founding year, all lowercase, like acme1999. Type su, then the password: nothing appears while you type, that's normal." },
+    { "cost": 20, "text": "Once you are root, root's home folder is /root. Look inside it for something personal." }
+  ],
+  "objectives": [
+    { "id": "become-root", "text": "Become root" },
+    { "id": "read-flag", "text": "Find the flag in root's personal folder" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "su", "root", "weak-passwords", "beginner"],
+  "related": ["history-repeats", "ask-nicely"],
+  "enabled": true
+}

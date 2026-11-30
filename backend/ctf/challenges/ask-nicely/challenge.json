@@ -1,0 +1,22 @@
+{
+  "slug": "ask-nicely",
+  "title": "Linux: Ask Nicely",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 100,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 10, "text": "sudo runs a command as root, if root allows it. sudo -l lists the commands you're allowed to run." },
+    { "cost": 20, "text": "Put sudo in front of the allowed command and give it the flag's path, e.g. sudo cat /root/flag.txt (use the command sudo -l showed you)." }
+  ],
+  "objectives": [
+    { "id": "check-sudo", "text": "Find out what you may run as root" },
+    { "id": "read-flag", "text": "Read /root/flag.txt" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "sudo", "privileges", "beginner"],
+  "related": ["root-by-guesswork", "history-repeats"],
+  "enabled": true
+}

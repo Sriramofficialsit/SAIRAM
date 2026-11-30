@@ -1,0 +1,22 @@
+{
+  "slug": "read-the-headers",
+  "title": "Network: Read the Headers",
+  "category": "network",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 75,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "A web server sends more than the page: before it come the response headers, which a browser never shows you." },
+    { "cost": 15, "text": "curl -I URL shows only the headers; curl -i URL shows the headers and the page." }
+  ],
+  "objectives": [
+    { "id": "visit-site", "text": "Fetch the shop's home page" },
+    { "id": "read-headers", "text": "Look at what the server sends along with the page" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["network", "terminal", "http", "curl", "headers", "beginner"],
+  "related": ["knock-knock", "breadcrumbs"],
+  "enabled": true
+}

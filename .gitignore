@@ -1,0 +1,35 @@
+# dependencies (any folder)
+node_modules/
+
+# Secrets
+.env
+.env.*
+!.env.example
+# The team shares backend/.env through this private repo so a fresh clone runs
+# as-is. Don't make the repo public or add outside collaborators while this is here.
+!backend/.env
+
+# Local database dumps (contain password hashes and emails)
+backend/database/backups/
+backup.sql
+*.backup.sql
+
+# Security review notes
+vul.txt
+check.txt
+
+# Next.js build output
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

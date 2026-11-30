@@ -1,0 +1,22 @@
+{
+  "slug": "lost-and-found",
+  "title": "Linux: Lost & Found",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 75,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "cd FOLDER moves into a folder, cd .. goes back up, and ls shows what's inside. pwd tells you where you are." },
+    { "cost": 15, "text": "Searching by hand takes a while. find can search for you: find ~ -name flag.txt prints the full path." }
+  ],
+  "objectives": [
+    { "id": "open-documents", "text": "Go into the Documents folder" },
+    { "id": "read-flag", "text": "Find flag.txt and read it" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "cd", "find", "beginner"],
+  "related": ["now-you-see-me", "needle-in-a-haystack"],
+  "enabled": true
+}

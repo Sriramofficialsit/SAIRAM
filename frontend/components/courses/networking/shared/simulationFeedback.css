@@ -1,0 +1,5 @@
+.network-event-log { box-sizing:border-box; height:240px; flex:none; display:flex; flex-direction:column; padding: 14px 16px; border-radius: 16px; background: #0b1533; color: #38bdf8; }
+.network-event-log header { display:flex; align-items:center; justify-content:space-between; color:#a9b6dc; font-size:12px; font-weight:800; text-transform:uppercase; }
+.network-event-log header span { border:1px solid #21615a; border-radius:20px; padding:2px 8px; color:#34d399; font-size:10px; }
+.network-event-log ol { min-height:0; flex:1; overflow-y:auto; list-style:none; margin:12px 0 0; padding:0; font:12px/1.75 Monaco, Menlo, monospace; overflow-wrap:anywhere; }
+.network-event-log time { color:#99a8ce; }

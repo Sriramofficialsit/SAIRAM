@@ -1,0 +1,17 @@
+{
+  "slug": "my-challenge",
+  "title": "My Challenge",
+  "category": "web",
+  "difficulty": "easy",
+  "type": "static",
+  "points": 100,
+  "flag": { "kind": "static", "sha256": "replace with: npm run ctf:hash -- \"CTF{your_flag}\"" },
+  "hints": [
+    { "cost": 10, "text": "First hint: a nudge." },
+    { "cost": 20, "text": "Second hint: nearly the answer." }
+  ],
+  "files": [],
+  "author": "your-name",
+  "tags": [],
+  "enabled": false
+}

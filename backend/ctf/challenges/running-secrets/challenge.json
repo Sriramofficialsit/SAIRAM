@@ -1,0 +1,21 @@
+{
+  "slug": "running-secrets",
+  "title": "Linux: Running Secrets",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 75,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "A running program is called a process. ps lists processes, but on its own it only shows your own." },
+    { "cost": 15, "text": "ps aux lists every process on the machine with its full command line. Look for a --token." }
+  ],
+  "objectives": [
+    { "id": "list-processes", "text": "List every process running on the machine" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "processes", "ps", "beginner"],
+  "related": ["not-executable", "needle-in-a-haystack"],
+  "enabled": true
+}

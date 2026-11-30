@@ -1,0 +1,22 @@
+{
+  "slug": "now-you-see-me",
+  "title": "Linux: Now You See Me",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 50,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "On Linux, a file whose name starts with a dot (.) is hidden: a plain ls doesn't show it." },
+    { "cost": 10, "text": "ls -a shows all files, hidden ones too. Then read the one that looks interesting with cat." }
+  ],
+  "objectives": [
+    { "id": "show-hidden", "text": "List every file in your home folder, hidden ones too" },
+    { "id": "read-flag", "text": "Read the hidden file with the flag" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "hidden-files", "ls", "beginner"],
+  "related": ["first-steps", "lost-and-found"],
+  "enabled": true
+}

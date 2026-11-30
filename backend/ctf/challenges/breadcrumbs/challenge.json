@@ -1,0 +1,23 @@
+{
+  "slug": "breadcrumbs",
+  "title": "Network: Breadcrumbs",
+  "category": "network",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 100,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 10, "text": "Packets don't go straight to a server: they pass through routers (hops). traceroute HOST lists every hop with its name." },
+    { "cost": 15, "text": "Four hop names start with crumb1 to crumb4. Each holds one piece after the dash. Don't use -n: it hides the names." },
+    { "cost": 20, "text": "Put the pieces together in order: CTF{ + piece 1 + piece 2 + piece 3 + piece 4 + }." }
+  ],
+  "objectives": [
+    { "id": "ping-host", "text": "Check that far-away.test answers" },
+    { "id": "trace-route", "text": "Follow the path your packets take to it" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["network", "terminal", "traceroute", "routing", "beginner"],
+  "related": ["read-the-headers", "knock-knock"],
+  "enabled": true
+}

@@ -1,0 +1,13 @@
+/* Settings → Public profile (PublicProfileSettings). Builds on the .set-* rules in app/globals.css */
+.set-hint { font-size: 12px; color: #9a8fb5; line-height: 1.45; }
+.set-avatar-row { display: flex; gap: 18px; align-items: center; margin: 16px 0 18px; padding-bottom: 18px; border-bottom: 1px solid rgba(124,58,237,.12); }
+.set-avatar-row > img, .set-avatar-row > span { border: 3px solid #fff; box-shadow: 0 10px 24px -12px rgba(70,40,120,.45); }
+.set-hint.bad { color: #b4323a; }
+.set-hint.ok { color: #1f8a55; }
+.set-warn-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5;
+  background: rgba(245,179,1,.12); border: 1px solid rgba(245,179,1,.35); color: #7a5a00; }
+.set-warn-note .ic { stroke: #b07f00; flex: none; margin-top: 2px; }
+.set-checks { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.set-checks legend { margin-bottom: 6px; }
+.set-check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #1f1633; cursor: pointer; }
+.set-check input { width: 17px; height: 17px; accent-color: #7c3aed; }

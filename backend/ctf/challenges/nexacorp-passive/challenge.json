@@ -1,0 +1,25 @@
+{
+  "slug": "nexacorp-passive",
+  "title": "NexaCorp Recon Lab",
+  "category": "osint",
+  "difficulty": "medium",
+  "type": "simulated",
+  "points": 150,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "Check the DNS zone for subdomains that aren't linked anywhere on the public site." },
+    { "cost": 10, "text": "A job posting says what software runs on that host. Then look at who at NexaCorp would maintain it." },
+    { "cost": 15, "text": "People often list their handles on other sites in their profile's contact info. Search the paste archive by author." },
+    { "cost": 20, "text": "Once you have a hostname and credentials, use the address bar on the Target Site tab." }
+  ],
+  "objectives": [
+    { "id": "hidden-host", "text": "Find the NexaCorp host that nothing on their website links to" },
+    { "id": "leaked-credentials", "text": "Find credentials an employee posted in public" },
+    { "id": "jenkins", "text": "Sign in to the staging Jenkins" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["recon", "osint", "dns", "credential-leak", "nexacorp"],
+  "related": ["nexacorp-active"],
+  "enabled": true
+}

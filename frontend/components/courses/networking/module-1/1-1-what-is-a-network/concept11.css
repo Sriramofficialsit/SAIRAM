@@ -1,0 +1,346 @@
+/* ==========================================================================
+   Networking 1.1 — Concept Stage Two-Column Navigation Layout
+   Matches the left-side sticky navigation panel and right-side content layout
+   from Networking_2_1 2.html reference.
+   ========================================================================== */
+
+.tc-page-11 {
+  background-color: #f4f6fb;
+}
+
+/* Two-column layout grid: 330px sticky sidebar + responsive content */
+.tc-page-11 .tc-wrap {
+  position: relative;
+  margin: 0 auto;
+  padding: 28px 24px 70px;
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 36px;
+  box-sizing: border-box;
+}
+
+/* Sticky sidebar container */
+.tc-page-11 aside,
+.tc-page-11 .tc-sidebar {
+  position: sticky;
+  top: 84px;
+  align-self: start;
+  width: 330px;
+  min-width: 290px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+/* Left sidebar navigation card */
+.tc-page-11 .side {
+  background: #ffffff;
+  border: 1px solid #e2e7f0;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 1px 2px rgba(15, 26, 48, 0.05), 0 6px 20px rgba(15, 26, 48, 0.05);
+}
+
+.tc-page-11 .side h4 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  color: #5a6579;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tc-page-11 .mods {
+  margin-bottom: 4px;
+}
+
+.tc-page-11 .mods div {
+  font-size: 0.85rem;
+  color: #5a6579;
+  padding: 3px 8px;
+  line-height: 1.35;
+}
+
+.tc-page-11 .mods .cur {
+  color: #0f1a30;
+  font-weight: 700;
+  font-size: 1.3rem;
+}
+
+.tc-page-11 .side hr {
+  border: 0;
+  border-top: 1px solid #e2e7f0;
+  margin: 14px 0;
+}
+
+/* Navigation items */
+.tc-page-11 .side a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: #5a6579;
+  text-decoration: none;
+  font-size: 0.98rem;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+  cursor: pointer;
+}
+
+.tc-page-11 .side a span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f4f6fb;
+  border: 1px solid #e2e7f0;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-family: var(--font-mono, Monaco, Consolas, monospace);
+  font-weight: 700;
+  flex: none;
+  color: #5a6579;
+  transition: all 0.15s;
+}
+
+.tc-page-11 .side a:hover {
+  background: #f4f6fb;
+  color: #0f1a30;
+}
+
+/* Active navigation item */
+.tc-page-11 .side a.act {
+  background: #e6f6fa;
+  color: #0e7490;
+  font-weight: 600;
+}
+
+.tc-page-11 .side a.act span {
+  background: #0891b2;
+  color: #ffffff;
+  border-color: #0891b2;
+}
+
+/* Right-side main content */
+.tc-page-11 .tc-in {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  padding: 0px 60px;
+  box-sizing: border-box;
+}
+
+/* Section container styling: card-like separation with border and box-shadow */
+.tc-page-11 .tc-sec {
+  scroll-margin-top: 84px;
+  /*  background: #ffffff; */
+  border: 1px solid #e2e7f0;
+  border-radius: 16px;
+  padding: 28px 32px 32px;
+  margin-top: 28px;
+  box-shadow: 0 1px 3px rgba(15, 26, 48, 0.04), 0 6px 18px rgba(15, 26, 48, 0.04);
+}
+
+.tc-page-11 .tc-sec:first-of-type {
+  margin-top: 0;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+
+/* Desktop (1024px and above) default display for mobile index */
+@media (min-width: 1024px) {
+  .tc-page-11 .tc-mobile-index {
+    display: none;
+  }
+}
+
+/* Laptop / Small Desktop adjustments (1024px – 1200px) */
+@media (min-width: 1024px) and (max-width: 1200px) {
+  .tc-page-11 .tc-in {
+    padding: 0px 40px;
+  }
+}
+
+/* Tablet (768px – 1023px) */
+@media (max-width: 1023px) {
+  .tc-page-11 .tc-wrap {
+    grid-template-columns: 1fr;
+    padding: 24px 20px 48px;
+    gap: 0;
+  }
+
+  .tc-page-11 aside,
+  .tc-page-11 .tc-sidebar {
+    display: none;
+  }
+
+  .tc-page-11 .tc-mobile-index {
+    display: block;
+    margin-bottom: 24px;
+  }
+
+  .tc-page-11 .tc-in {
+    padding: 0;
+  }
+
+  .tc-page-11 .tc-hero {
+    gap: 32px;
+  }
+}
+
+/* Mobile (480px – 767px) */
+@media (max-width: 767px) {
+  .tc-page-11 .tc-wrap {
+    padding: 20px 16px 40px;
+  }
+
+  .tc-page-11 .tc-sec {
+    padding: 20px 16px 24px;
+    margin-top: 20px;
+    border-radius: 14px;
+  }
+
+  .tc-page-11 .tc-two {
+    grid-template-columns: 1fr !important;
+    gap: 14px;
+  }
+
+  .tc-page-11 .tc-conn-art {
+    margin: 0 auto;
+    max-width: 180px;
+  }
+
+  .tc-page-11 .tc-diagram {
+    max-width: 100% !important;
+  }
+
+  .tc-page-11 .tc-dark {
+    max-width: 100% !important;
+  }
+
+  .tc-page-11 .tc-lab {
+    max-width: 100% !important;
+  }
+
+  .tc-page-11 .dj {
+    max-width: 100% !important;
+  }
+
+  .tc-page-11 .tc-points {
+    max-width: 100% !important;
+  }
+
+  .tc-page-11 .tc-table-wrap {
+    max-width: 100% !important;
+  }
+
+  .tc-page-11 .tc-take {
+    max-width: 100% !important;
+  }
+
+  .tc-page-11 .tc-terms {
+    grid-template-columns: 1fr !important;
+    max-width: 100% !important;
+  }
+}
+
+/* Small mobile (320px – 479px) */
+@media (max-width: 479px) {
+  .tc-page-11 .tc-wrap {
+    padding: 16px 12px 36px;
+  }
+
+  .tc-page-11 .tc-hero-band {
+    padding: 24px 14px 30px;
+  }
+
+  .tc-page-11 .tc-pill {
+    font-size: 11px;
+    padding: 4px 10px;
+  }
+
+  .tc-page-11 .tc-h1 {
+    font-size: 28px;
+    line-height: 1.18;
+  }
+
+  .tc-page-11 .tc-lead {
+    font-size: 14px;
+  }
+
+  .tc-page-11 .tc-meta {
+    gap: 6px;
+  }
+
+  .tc-page-11 .tc-meta li {
+    font-size: 11.5px;
+    padding: 5px 8px;
+  }
+
+  .tc-page-11 .tc-quote {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .tc-page-11 .tc-quote img {
+    width: 34px;
+    height: 34px;
+  }
+
+  .tc-page-11 .tc-quote span {
+    font-size: 13px;
+  }
+
+  .tc-page-11 .tc-p {
+    font-size: 14px;
+  }
+
+  .tc-page-11 .tc-sh-n {
+    width: 32px;
+    height: 32px;
+    font-size: 11px;
+  }
+
+  /*  .tc-page-11 .tc-sh-k {
+    font-size: 11px;
+  } */
+
+  /* Data journey on narrow screens */
+  .tc-page-11 .dj-track {
+    margin: 18px 4px 0;
+    height: 72px;
+  }
+
+  .tc-page-11 .dj-dot {
+    width: 34px;
+    height: 34px;
+  }
+
+  .tc-page-11 .dj-dot svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .tc-page-11 .dj-lbl {
+    font-size: 10px;
+  }
+
+  .tc-page-11 .dj-packet {
+    width: 22px;
+    height: 22px;
+    margin-left: -11px;
+  }
+
+  /* Sticky footer on small mobile */
+  .tc-page-11 .tc-foot {
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .tc-page-11 .tc-foot-next {
+    display: none;
+  }
+}

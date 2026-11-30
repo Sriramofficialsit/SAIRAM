@@ -1,0 +1,17 @@
+{
+  "slug": "welcome-to-the-arena",
+  "title": "Welcome to the Arena",
+  "category": "misc",
+  "difficulty": "easy",
+  "type": "static",
+  "points": 50,
+  "flag": { "kind": "static", "sha256": "7059b5071a41eaeeccecb4b78f6418e6cac6bca3709e0a6f6c7e90f9f864df1d" },
+  "hints": [
+    { "cost": 5, "text": "The text ends in ==. Which encoding pads its output with = signs?" },
+    { "cost": 10, "text": "Decode it as Base64, for example with CyberChef's \"From Base64\" recipe." }
+  ],
+  "files": ["welcome.txt"],
+  "author": "sriram",
+  "tags": ["encoding", "base64", "beginner"],
+  "enabled": true
+}

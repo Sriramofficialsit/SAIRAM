@@ -1,0 +1,24 @@
+{
+  "slug": "history-repeats",
+  "title": "Linux: History Repeats",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 100,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 10, "text": "bash remembers the commands typed in it. Run history, or look for a hidden file in your home folder with ls -a." },
+    { "cost": 15, "text": "Somebody ran su and then typed their password as a command by mistake. Look at the line right after su." },
+    { "cost": 20, "text": "su USER, then the password (nothing shows while you type). The flag is in that user's home folder: cd ~ takes you there." }
+  ],
+  "objectives": [
+    { "id": "read-history", "text": "Find out what the previous owner typed" },
+    { "id": "become-admin", "text": "Log in as the other administrator" },
+    { "id": "read-flag", "text": "Read the flag in their home folder" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "bash-history", "su", "credentials", "beginner"],
+  "related": ["root-by-guesswork", "ask-nicely"],
+  "enabled": true
+}

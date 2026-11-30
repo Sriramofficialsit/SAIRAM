@@ -1,0 +1,52 @@
+/* TerminalLab: the terminal of terminal challenges. Everything is scoped
+   under .tl (all CSS is global in Next.js). */
+.tl { --tl-bg: #0b0816; --tl-text: #e4e0f0; --tl-dim: #8a82a8; --tl-line: rgba(255,255,255,.08);
+  color: var(--tl-text); }
+.tl .mono, .tl kbd { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+.tl-window { display: flex; flex-direction: column; height: min(72vh, 640px); min-height: 380px; border-radius: 14px; overflow: hidden;
+  background: var(--tl-bg); border: 1px solid var(--tl-line); box-shadow: 0 30px 70px -30px rgba(0,0,0,.85); }
+
+.tl-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: rgba(255,255,255,.03); border-bottom: 1px solid var(--tl-line); font-size: 12.5px; }
+.tl-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; color: #fff; }
+.tl-title .ic { stroke: #a78bfa; }
+.tl-host { color: var(--tl-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-btn { margin-left: auto; flex: none; padding: 6px 11px; border-radius: 7px; border: 1px solid rgba(255,255,255,.14); background: transparent; color: #cfc8e8; font: inherit; font-size: 12px; cursor: pointer; }
+.tl-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); }
+.tl-btn:disabled { opacity: .45; cursor: default; }
+.tl-btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+
+.tl-screen { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 18px; font-size: 13px; line-height: 1.55; cursor: text; }
+.tl-line { white-space: pre-wrap; word-break: break-word; min-height: 1.55em; }
+.tl-sys { color: #fda4af; }
+.tl-prompt { white-space: pre; }
+.tl-p-user { color: #4ade80; font-weight: 700; }
+.tl-p-root { color: #f87171; font-weight: 700; }
+.tl-p-sep { color: var(--tl-text); }
+.tl-p-cwd { color: #60a5fa; font-weight: 700; }
+.tl-p-sym { color: var(--tl-text); }
+.tl-ask { color: var(--tl-text); white-space: pre; }
+.tl-c-dir { color: #60a5fa; font-weight: 700; }
+.tl-c-exec { color: #4ade80; font-weight: 700; }
+.tl-c-match { color: #f87171; font-weight: 700; }
+
+.tl-input-row { display: flex; align-items: baseline; }
+.tl-input-row.busy { opacity: .55; }
+.tl-input { flex: 1; min-width: 40px; padding: 0; margin: 0; border: 0; outline: none; background: transparent; color: var(--tl-text);
+  font: inherit; caret-color: #a78bfa; }
+/* The blinking caret is the focus indicator; no box around the line */
+.tl .tl-input:focus, .tl .tl-input:focus-visible { outline: none; box-shadow: none; border: 0; }
+/* Passwords: nothing is shown while typing, like a real terminal */
+.tl-secret { color: transparent; }
+.tl-secret::selection { background: transparent; }
+
+.tl-foot { flex: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px; border-top: 1px solid var(--tl-line); background: rgba(255,255,255,.02); color: var(--tl-dim); font-size: 11.5px; }
+.tl-foot kbd { display: inline-block; padding: 0 5px; margin: 0 1px; border-radius: 4px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #cfc8e8; font-size: 10.5px; line-height: 1.6; }
+.tl-foot-help { margin-left: auto; }
+.tl-foot-help b { color: #cfc8e8; }
+
+@media (max-width: 640px) {
+  .tl-window { height: 70vh; min-height: 320px; }
+  .tl-screen { font-size: 12px; padding: 12px; }
+  .tl-foot-help { margin-left: 0; }
+}

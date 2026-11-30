@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: cybersecurity-postgres
+    restart: unless-stopped
+
+    # Credentials come from backend/.env, the same values the backend uses,
+    # so they can't drift apart.
+    # Note: POSTGRES_PASSWORD only applies when the volume is first created.
+    environment:
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+
+    # Only reachable from this machine, not from the LAN
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+
+    # The database starts empty; `npm run db:setup` builds it from
+    # database/migrations/ (the only way any database is built)
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Learn-path progress (XP, levels, stars, topic stages)
+  mongo:
+    image: mongo:7
+    container_name: cybersecurity-mongo
+    restart: unless-stopped
+
+    # Root account for administration; the backend uses the app user,
+    # which docker/mongo-init creates with readWrite on MONGO_DB only.
+    # Like Postgres, these only apply when the volume is first created.
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?set MONGO_ROOT_USER in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:?set MONGO_DB in .env}
+      MONGO_APP_USER: ${MONGO_APP_USER:?set MONGO_APP_USER in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}
+
+    # Only reachable from this machine, not from the LAN
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+
+    volumes:
+      - mongo_data:/data/db
+      - ./docker/mongo-init:/docker-entrypoint-initdb.d:ro
+
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Only for running several API processes (npm run cluster): they share
+  # chat events, online status and rate-limit counters through Redis.
+  # Not started by a plain `docker compose up -d`; use:
+  #   docker compose --profile cluster up -d
+  # and set REDIS_URL=redis://localhost:6380 in backend/.env
+  redis:
+    image: redis:7.4-alpine
+    container_name: cybersecurity-redis
+    restart: unless-stopped
+    profiles: ["cluster"]
+
+    # Everything kept here is short-lived (events, presence, counters),
+    # so nothing is saved to disk
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+    # Only reachable from this machine, not from the LAN
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  mongo_data:

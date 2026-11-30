@@ -1,0 +1,25 @@
+{
+  "slug": "nexacorp-active",
+  "title": "NexaCorp Recon Console",
+  "category": "network",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 100,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "The common-ports preset (1-1024) won't cover every port a service could be running on." },
+    { "cost": 10, "text": "One open port is a decoy that says so directly in its banner. Keep scanning wider." },
+    { "cost": 15, "text": "Port 31337's banner mentions an account left enabled on another service. Where else on this host could you use it?" },
+    { "cost": 20, "text": "SSH is open on port 22. Once you're in, look at what's in the home directory." }
+  ],
+  "objectives": [
+    { "id": "find-ports", "text": "Find every open port on the staging host" },
+    { "id": "leaked-login", "text": "Find the service banner that leaks a login" },
+    { "id": "ssh", "text": "Get a shell on the host over SSH" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["recon", "port-scan", "banner-grab", "ssh", "nexacorp"],
+  "related": ["nexacorp-passive"],
+  "enabled": true
+}

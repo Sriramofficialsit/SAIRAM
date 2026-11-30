@@ -1,0 +1,84 @@
+# Runs on every push to Learn / main / ctf-arena and on pull requests. A red
+# check means the push broke something; see the job's log for the one-line reason.
+name: checks
+
+on:
+  push:
+    branches: [Learn, main, ctf-arena]
+  pull_request:
+
+jobs:
+  # A database built from the migrations (with `npm run db:setup`, the same
+  # command everyone runs) must match prisma/contract.prisma, and the generated
+  # contract files must be up to date. Catches schema drift (a migration without
+  # the contract change, or the other way round) before it reaches anyone.
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Wins over DB_* in backend/.env (config/databaseUrl.js)
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      PGPASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Every CTF challenge is valid (ctf/challenges/)
+        run: npm run ctf:check
+      - name: Build a new database from the migrations, with test accounts
+        run: npm run db:setup
+      - name: Running it again changes nothing
+        run: npm run db:setup && npm run db:seed
+      - name: Database matches prisma/contract.prisma
+        run: npm run db:check
+      - name: Generated contract files are up to date
+        run: |
+          npx prisma contract emit
+          git diff --exit-code -- prisma/ || (echo "::error::prisma/contract.json or contract.d.ts is out of date. Run: npx prisma contract emit (in backend/) and commit the result" && exit 1)
+
+  backend-syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Every backend file parses
+        run: find . \( -name '*.js' -o -name '*.mjs' \) -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Build (static export)
+        run: npm run build

@@ -1,0 +1,9 @@
+.network-playback-speed { display: inline-flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.network-playback-speed input { width: 76px; accent-color: #2164ed; }
+.network-playback-speed output { min-width: 3ch; font: 11px Monaco, Menlo, monospace; }
+
+/* Modules 2?8 use the larger lesson text scale. */
+:is([class^="vz2"], [class^="vz3"], [class^="vz4"], [class^="vz5"], [class^="vz6"], [class^="vz7"], [class^="vz8"]) .network-playback-speed { font-size: 11px; }
+:is([class^="vz2"], [class^="vz3"], [class^="vz4"], [class^="vz5"], [class^="vz6"], [class^="vz7"], [class^="vz8"]) .network-playback-speed output { font-size: 12px; }
+
+.controlbar > .network-playback-speed, .network-speed-slot { margin-inline-start: auto; order: 2; flex: none; }

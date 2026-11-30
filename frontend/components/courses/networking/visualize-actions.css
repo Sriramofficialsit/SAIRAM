@@ -1,0 +1,110 @@
+/* Playback controls for networking visualization toolbars. */
+[class$="-canvas-bar"]:has(.network-viz-primary) {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  align-items: center;
+}
+[class$="-canvas-bar"] > [class$="-tools"]:has(.network-viz-primary) {
+  position: static;
+  transform: none;
+  order: 1;
+  margin-inline-start: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+[class$="-ctrl"]:has(.network-viz-primary) { display: flex; gap: 8px; }
+button.network-viz-primary, button.network-viz-secondary {
+  padding: 0 8px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+button.network-viz-primary { color: white; background: linear-gradient(110deg,#2062ef,#30b7ed); border: 1px solid transparent; }
+button.network-viz-secondary { color: #1754d8; background: white; border: 1px solid #d5e1ff; }
+
+/* Match the paired playback actions in topic 5.1. */
+button.network-viz-secondary, [class$="-sim"] .top-actions > button.rp {
+  box-sizing: border-box;
+  width: 74px;
+  height: 47px;
+  padding: 0 8px;
+  font-size: 13.5px;
+}
+button.network-viz-primary, [class$="-sim"] .top-actions > button.continue {
+  box-sizing: border-box;
+  width: 84px;
+  height: 47px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+:is(.vz41-controlgroup, .vz42-controlgroup, .vz43-controlgroup):has(input[aria-label="Animation speed"]) { margin-inline-start: auto; order: 2; width: auto; }
+
+/* Module 1 lesson button resets also set the font shorthand. */
+.module-one-actions > button.network-viz-secondary { font-size: 13.5px; font-weight: 700; }
+.module-one-actions > button.network-viz-primary { font-size: 15px; font-weight: 700; }
+
+:is(.vz-foot, .v12-bottom) button.module-one-game { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 18px 22px; border: 0; border-radius: 12px; background: linear-gradient(120deg,#1d4ed8,#38bdf8); color: white; font: 800 calc(.82rem + 1px)/1 var(--font-rubik), system-ui, sans-serif; text-transform: uppercase; box-shadow: 0 4px 14px -3px rgba(29,78,216,.45); }
+
+/* Keep lesson-wide font resets from overriding the playback label weight. */
+[class$="-canvas-bar"] button:is(.network-viz-primary, .network-viz-secondary),
+.module-one-actions > button:is(.network-viz-primary, .network-viz-secondary),
+[class$="-sim"] .top-actions > button.rp { font-weight: 700; }
+[class$="-sim"] .top-actions > button.continue { font-weight: 800; }
+
+/* Simulation option buttons use the corners from topic 3.3. */
+:is([class$="-controlbar"], .controlbar, .module-one-options, .vz21-seg) button[type],
+:is([class$="-controlbar"], .controlbar, .module-one-options, .vz21-seg) button:not([type]) {
+  border-radius: 8px;
+}
+
+/* Keep the desktop inspector cards the same distance apart on short and tall lessons. */
+@media (min-width: 821px) {
+  :is(aside.vz-side, aside.v12-right, aside.vz21-side, aside.vz22-side, aside.vz23-side, aside.vz24-side, aside.vz25-side, aside.vz31-right, aside.vz32-right, aside.vz33-right, [class$="-sim"] aside.right, aside.vz41-right, aside.vz42-right, aside.vz43-right, aside.vz71-right, aside.vz72-right) {
+    justify-content: flex-start;
+    row-gap: 40px;
+  }
+  :is(aside.vz-side, aside.v12-right, aside.vz21-side, aside.vz22-side, aside.vz23-side, aside.vz24-side, aside.vz25-side, aside.vz31-right, aside.vz32-right, aside.vz33-right, [class$="-sim"] aside.right, aside.vz41-right, aside.vz42-right, aside.vz43-right, aside.vz71-right, aside.vz72-right) > * {
+    margin-block: 0;
+  }
+}
+
+/* Align task icons and text at the same starting edge when titles wrap. */
+:is(.stepsrow, [class$="-stepsrow"], ol[class*="-steps"]) > :is(.st, [class*="-st"], li):has(b) {
+  align-items: flex-start;
+  text-align: left;
+}
+:is(.stepsrow, [class$="-stepsrow"], ol[class*="-steps"]) > :has(b) > :is(.ck, [class$="-step-ic"]) {
+  align-self: flex-start;
+}
+:is(.stepsrow, [class$="-stepsrow"], ol[class*="-steps"]) > :has(b) > div:has(> b) {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+:is(.stepsrow, [class$="-stepsrow"], ol[class*="-steps"]) > :has(b) :is(b, b + span) {
+  display: block;
+  white-space: normal;
+  line-height: 1.35;
+  margin-block: 0;
+}
+
+.network-ready { display:inline-flex; align-items:center; justify-content:center; gap:7px; width:155px; max-width:100%; flex:none; padding:5px 12px; border-radius:999px; background:#e8f8f1; border:1px solid #b5e5cf; font:800 11.5px/1.5 Monaco, Menlo, monospace; letter-spacing:.4px; text-transform:uppercase; color:#0b7a55; }
+.network-ready i { width:7px; height:7px; border-radius:50%; background:#34c997; }
+
+/* Keep the Ready indicator and scenario oval together at the left edge of simulation toolbars. */
+[class$="-sim"] .top:has(> .network-ready):has(> .pill) {
+  justify-content: flex-start;
+}
+[class$="-sim"] .top:has(> .network-ready) > .pill {
+  margin-inline-start: 0;
+}
+[class$="-sim"] .top:has(> .network-ready) > .top-actions {
+  margin-inline-start: auto;
+}

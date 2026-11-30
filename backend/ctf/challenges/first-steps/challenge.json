@@ -1,0 +1,21 @@
+{
+  "slug": "first-steps",
+  "title": "Linux: First Steps",
+  "category": "linux",
+  "difficulty": "easy",
+  "type": "simulated",
+  "points": 50,
+  "flag": { "kind": "dynamic", "prefix": "CTF" },
+  "hints": [
+    { "cost": 5, "text": "Before you can read a file, you need to know its name. One short command lists everything in the folder you're in." },
+    { "cost": 10, "text": "ls lists the files. cat prints a file on the screen, e.g. cat welcome.txt." }
+  ],
+  "objectives": [
+    { "id": "list-home", "text": "List the files in your home folder" },
+    { "id": "read-flag", "text": "Read the file that holds the flag" }
+  ],
+  "files": [],
+  "author": "cyberthulir",
+  "tags": ["linux", "terminal", "ls", "cat", "beginner"],
+  "enabled": true
+}
