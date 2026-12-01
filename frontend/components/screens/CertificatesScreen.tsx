@@ -1,46 +1,26 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { s } from "@/lib/style";
 import { Icon } from "@/components/Icon";
+import { CountUp } from "@/components/leaderboard/RankParts";
 import {
   CertApiError,
   certificateKindText,
-  claimCertificate,
   downloadCertificatePdf,
   fetchOverview,
   formatIssued,
   linkedInAddUrl,
   verifyUrl,
   type Certificate,
-  type Overview,
-  type Track,
 } from "@/lib/certificates";
+import { eventHref, fetchEvents, type ArenaEvent } from "@/lib/arena";
+import "@/components/leaderboard/leaderboard.css";
+import "@/components/certificates/certs.css";
 
-const RING = 119.4; // 2πr for r = 19
-
-const STATE_CHIP: Record<Track["state"], { label: string; cls: string }> = {
-  issued: { label: "Issued", cls: "st st-ok" },
-  ready: { label: "Ready to claim", cls: "st st-v" },
-  in_progress: { label: "In progress", cls: "st st-info" },
-  not_started: { label: "Not started", cls: "st st-info" },
-  locked: { label: "Locked", cls: "st st-warn" },
-  revoked: { label: "Revoked", cls: "st st-no" },
-  coming_soon: { label: "Coming soon", cls: "st st-warn" },
-};
-
-function Ring({ pct }: { pct: number }) {
-  return (
-    <span className="ringwrap" style={s(`position:relative;width:52px;height:52px;flex:none;display:grid;place-items:center`)}>
-      <svg viewBox="0 0 44 44" style={s(`width:52px;height:52px;position:absolute;inset:0`)} aria-hidden="true">
-        <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(124,58,237,.15)" strokeWidth="4" />
-        <circle cx="22" cy="22" r="19" fill="none" stroke="#7c3aed" strokeWidth="4" strokeLinecap="round" strokeDasharray={RING} strokeDashoffset={(RING * (1 - pct / 100)).toFixed(1)} transform="rotate(-90 22 22)" />
-      </svg>
-      <span style={s(`font-size:11px;font-weight:700;color:#5b21b6`)}>{pct}%</span>
-    </span>
-  );
-}
+// /certificates: the learner's CTF Arena event certificates, events whose
+// certificate score they reached but haven't claimed yet, and
+// verify-by-serial. (Certification-track certificates aren't shown here.)
 
 function Toast({ text, onDone }: { text: string; onDone: () => void }) {
   useEffect(() => {
@@ -55,9 +35,9 @@ function Toast({ text, onDone }: { text: string; onDone: () => void }) {
   );
 }
 
-function FeaturedCertificate({ cert, onToast }: { cert: Certificate; onToast: (t: string) => void }) {
+/** Download / share helpers shared by the showcase and the gallery */
+function useCertActions(cert: Certificate, onToast: (t: string) => void) {
   const [busy, setBusy] = useState(false);
-
   const download = async () => {
     setBusy(true);
     try {
@@ -68,12 +48,9 @@ function FeaturedCertificate({ cert, onToast }: { cert: Certificate; onToast: (t
       setBusy(false);
     }
   };
-
   const share = async () => {
     const url = verifyUrl(cert.serial);
-    const text = cert.kind === "event"
-      ? `I ${certificateKindText(cert).share} "${cert.trackTitle}" on CyberThulir.`
-      : `I earned the ${cert.trackTitle} (${cert.trackCode}) certification on CyberThulir.`;
+    const text = `I ${certificateKindText(cert).share} "${cert.trackTitle}" on CyberThulir.`;
     try {
       if (navigator.share) {
         await navigator.share({ title: cert.trackTitle, text, url });
@@ -85,244 +62,155 @@ function FeaturedCertificate({ cert, onToast }: { cert: Certificate; onToast: (t
       // share sheet dismissed
     }
   };
-
-  return (
-    <div className="glass" style={s(`border-radius:20px;padding:6px;position:relative;overflow:hidden`)}>
-      <div style={s(`position:absolute;right:-70px;top:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(47,159,224,.3),transparent 68%);filter:blur(28px)`)}></div>
-      <div style={s(`border:1px solid rgba(124,58,237,.3);border-radius:16px;padding:30px 34px;background:linear-gradient(150deg,rgba(255,255,255,.8),rgba(242,234,254,.7));position:relative`)}>
-        <div style={s(`display:flex;align-items:center;justify-content:space-between`)}>
-          <div style={s(`display:flex;align-items:center;gap:10px`)}>
-            <img src="/logo.png" alt="CyberThulir logo" style={s(`width:30px;height:30px;object-fit:contain;flex:none`)} />
-            <span className="disp" style={s(`font-weight:700`)}>CyberThulir</span>
-          </div>
-          <span className="orb" style={s(`width:44px;height:44px`)}><span className="ball"></span><Icon name="ic-award" size={20} /></span>
-        </div>
-        <div className="eyebrow" style={s(`margin-top:22px`)}>This certifies that</div>
-        <div className="disp" style={s(`font-size:24px;font-weight:600;margin-top:6px;word-break:break-word`)}>{cert.holderName}</div>
-        <div style={s(`font-size:13px;color:#6a6480;margin-top:8px;max-width:520px;line-height:1.55`)}>{certificateKindText(cert).achieved}</div>
-        <div className="disp grad" style={s(`font-size:22px;font-weight:700;margin-top:6px`)}>{cert.trackTitle} ({cert.trackCode})</div>
-        <div style={s(`display:flex;flex-wrap:wrap;gap:28px;margin-top:22px;font-size:13px;font-weight:600`)}>
-          <div><div className="eyebrow" style={s(`margin-bottom:4px`)}>Serial</div><span className="mono" style={s(`font-size:13px`)}>{cert.serial}</span></div>
-          <div><div className="eyebrow" style={s(`margin-bottom:4px`)}>Issued</div>{formatIssued(cert.issuedAt)}</div>
-          <div><div className="eyebrow" style={s(`margin-bottom:4px`)}>Verify</div><Link href={`/verify?serial=${cert.serial}`} style={s(`color:#5b21b6`)}>Verification page</Link></div>
-        </div>
-        <div style={s(`display:flex;flex-wrap:wrap;gap:8px;margin-top:22px`)}>
-          <button className="btn btn-v btn-s" onClick={download} disabled={busy}><Icon name="ic-download" size={14} />{busy ? "Preparing…" : "Download PDF"}</button>
-          <button className="btn btn-g btn-s" onClick={share}>Share</button>
-          <a className="btn btn-g btn-s" href={linkedInAddUrl(cert)} target="_blank" rel="noopener noreferrer">Add to LinkedIn</a>
-        </div>
-      </div>
-    </div>
-  );
+  return { busy, download, share };
 }
 
-// One CTF Arena event certificate in the list
-function EventCertificateRow({ cert, onToast }: { cert: Certificate; onToast: (t: string) => void }) {
-  const [busy, setBusy] = useState(false);
-  const download = async () => {
-    setBusy(true);
-    try {
-      await downloadCertificatePdf(cert.serial);
-    } catch (e) {
-      onToast(e instanceof Error ? e.message : "Couldn't download the certificate");
-    } finally {
-      setBusy(false);
-    }
+/* ───────────── the latest certificate, drawn as paper ───────────── */
+function Showcase({ cert, onToast }: { cert: Certificate; onToast: (t: string) => void }) {
+  const { busy, download, share } = useCertActions(cert, onToast);
+  const paper = useRef<HTMLDivElement>(null);
+
+  // Gentle 3D tilt and a shine that follows the cursor
+  const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = paper.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--rx", `${(0.5 - y) * 8}deg`);
+    el.style.setProperty("--ry", `${(x - 0.5) * 10}deg`);
+    el.style.setProperty("--sx", `${x * 100}%`);
+    el.style.setProperty("--sy", `${y * 100}%`);
+  };
+  const onLeave = () => {
+    const el = paper.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
   };
 
   return (
-    <div className="card" style={s(`padding:16px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap`)}>
-      <span className="orb" style={s(`width:40px;height:40px;flex:none`)}><span className="ball"></span><Icon name="ic-flag" size={18} /></span>
-      <div style={s(`flex:1;min-width:200px`)}>
-        <div style={s(`font-size:14px;font-weight:600`)}>{cert.trackTitle}</div>
-        <div style={s(`font-size:12px;color:#7a7489;margin-top:2px`)}>
-          <span className="mono">{cert.serial}</span> · {formatIssued(cert.issuedAt)}{cert.score !== undefined ? ` · ${cert.score} pts` : ""}
+    <section className="crt-show">
+      <div className="crt-stage" onMouseMove={onMove} onMouseLeave={onLeave}>
+        <div className="crt-paper" ref={paper}>
+          <span className="crt-shine" aria-hidden="true" />
+          <div className="crt-frame">
+            <div className="crt-paper-top">
+              <div className="crt-brand">
+                <img src="/logo.png" alt="" />
+                <span className="disp">CyberThulir</span>
+              </div>
+              <span className="crt-kind">CTF Arena</span>
+            </div>
+            <div className="crt-certifies">This certifies that</div>
+            <div className="crt-holder disp">{cert.holderName}</div>
+            <div className="crt-achieved">{certificateKindText(cert).achieved}</div>
+            <div className="crt-title disp">{cert.trackTitle}</div>
+            <div className="crt-paper-foot">
+              <div><small>Serial</small><span className="mono">{cert.serial}</span></div>
+              <div><small>Issued</small><span>{formatIssued(cert.issuedAt)}</span></div>
+              {cert.score !== undefined && <div><small>Score</small><span>{cert.score} pts</span></div>}
+            </div>
+            <span className="crt-seal" aria-hidden="true">
+              <span className="crt-seal-rays" />
+              <Icon name="ic-award" size={26} />
+            </span>
+          </div>
         </div>
       </div>
-      {cert.status === "revoked" ? (
-        <span className="st st-no">Revoked</span>
-      ) : (
-        <div style={s(`display:flex;gap:8px`)}>
-          <button className="btn btn-v btn-s" onClick={download} disabled={busy}>{busy ? "Preparing…" : "PDF"}</button>
-          <Link className="btn btn-g btn-s" href={`/verify?serial=${cert.serial}`}>Verify</Link>
+
+      <div className="crt-show-side">
+        <div className="crt-show-eyebrow"><Icon name="ic-star" size={14} />Latest certificate</div>
+        <h2 className="disp">{cert.trackTitle}</h2>
+        <p>Issued to <b>{cert.holderName}</b> on {formatIssued(cert.issuedAt)}{cert.score !== undefined ? ` with ${cert.score} points` : ""}. Anyone can check it with the serial on the verification page.</p>
+        <div className="crt-show-btns">
+          <button type="button" className="btn btn-v" onClick={download} disabled={busy}><Icon name="ic-download" size={15} />{busy ? "Preparing…" : "Download PDF"}</button>
+          <button type="button" className="btn btn-g" onClick={share}>Share</button>
+          <a className="btn btn-g" href={linkedInAddUrl(cert)} target="_blank" rel="noopener noreferrer">Add to LinkedIn</a>
+        </div>
+        <Link href={`/verify?serial=${encodeURIComponent(cert.serial)}`} className="crt-verify-link"><Icon name="ic-shield" size={14} />Open the verification page <Icon name="ic-arrow" size={13} /></Link>
+      </div>
+    </section>
+  );
+}
+
+function EmptyShowcase() {
+  return (
+    <section className="crt-show empty">
+      <div className="crt-stage">
+        <div className="crt-paper ghost">
+          <div className="crt-frame">
+            <div className="crt-ghost-lines" aria-hidden="true"><i /><i /><i className="w" /><i /></div>
+            <span className="crt-seal" aria-hidden="true"><span className="crt-seal-rays" /><Icon name="ic-lock" size={24} /></span>
+          </div>
+        </div>
+      </div>
+      <div className="crt-show-side">
+        <div className="crt-show-eyebrow"><Icon name="ic-award" size={14} />No certificates yet</div>
+        <h2 className="disp">Your first CTF certificate will appear here</h2>
+        <p>Reach the certificate score in a CTF Arena event, then claim your certificate on the event page.</p>
+        <div className="crt-show-btns">
+          <Link href="/ctf" className="btn btn-v"><Icon name="ic-swords" size={15} />CTF events</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ───────────── one certificate in the collection ───────────── */
+function CertTile({ cert, index, onToast }: { cert: Certificate; index: number; onToast: (t: string) => void }) {
+  const { busy, download, share } = useCertActions(cert, onToast);
+  const revoked = cert.status === "revoked";
+  return (
+    <article className={`crt-tile event${revoked ? " revoked" : ""}`} style={{ ["--i" as string]: Math.min(index, 10) }}>
+      <div className="crt-tile-top">
+        <span className="crt-tile-ribbon"><Icon name="ic-flag" size={18} /></span>
+        <span className={`crt-chip ${revoked ? "no" : "info"}`}>{revoked ? "Revoked" : "CTF event"}</span>
+      </div>
+      <h3 className="disp">{cert.trackTitle}</h3>
+      <div className="crt-tile-meta">
+        <span className="mono">{cert.serial}</span>
+        <span>{formatIssued(cert.issuedAt)}{cert.score !== undefined ? ` · ${cert.score} pts` : ""}</span>
+      </div>
+      {!revoked && (
+        <div className="crt-tile-btns">
+          <button type="button" className="btn btn-v btn-s" onClick={download} disabled={busy}><Icon name="ic-download" size={13} />{busy ? "…" : "PDF"}</button>
+          <Link className="btn btn-g btn-s" href={`/verify?serial=${encodeURIComponent(cert.serial)}`}>Verify</Link>
+          <button type="button" className="crt-icon-btn" onClick={share} aria-label="Share"><Icon name="ic-arrow" size={14} /></button>
         </div>
       )}
-    </div>
-  );
-}
-
-function EmptyFeatured({ next }: { next: Track | null }) {
-  return (
-    <div className="glass" style={s(`border-radius:20px;padding:28px 30px;display:flex;gap:20px;align-items:center;flex-wrap:wrap`)}>
-      <span className="orb" style={s(`width:52px;height:52px;flex:none`)}><span className="ball"></span><Icon name="ic-award" size={22} /></span>
-      <div style={s(`flex:1;min-width:220px`)}>
-        <div className="disp" style={s(`font-size:18px;font-weight:600`)}>Your first certificate will appear here</div>
-        <p style={s(`font-size:13px;color:#6a6480;margin-top:6px;line-height:1.55`)}>
-          {next
-            ? `You're ${next.pct}% of the way to ${next.title} (${next.code}). Finish every requirement below, then claim it.`
-            : "Pick a track below and work through its modules and labs. Once every requirement is met, claim your certificate."}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ClaimDialog({ track, defaultName, onClose, onClaimed }: {
-  track: Track;
-  defaultName: string;
-  onClose: () => void;
-  onClaimed: (cert: Certificate) => void;
-}) {
-  const [name, setName] = useState(defaultName);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setBusy(true);
-    try {
-      const { certificate } = await claimCertificate(track.code, name.trim());
-      onClaimed(certificate);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't issue the certificate");
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div role="dialog" aria-modal="true" aria-labelledby="claim-title" onClick={() => !busy && onClose()} style={s(`position:fixed;inset:0;z-index:60;background:rgba(21,15,35,.45);display:grid;place-items:center;padding:16px`)}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="card" style={s(`width:100%;max-width:440px;padding:26px;background:#fff`)}>
-        <div className="eyebrow">Claim certificate · {track.code}</div>
-        <h2 id="claim-title" className="disp" style={s(`font-size:20px;font-weight:600;margin-top:6px`)}>{track.title}</h2>
-        <p style={s(`font-size:13px;color:#6a6480;margin-top:8px;line-height:1.55`)}>
-          Every requirement is complete. Enter your name exactly as it should appear on the certificate. It can&apos;t be changed after issue.
-        </p>
-        <label htmlFor="claim-name" style={s(`display:block;font-size:12px;font-weight:600;margin:16px 0 6px`)}>Name on certificate</label>
-        <input id="claim-name" className={`in${error ? " invalid" : ""}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus required />
-        <p style={s(`font-size:12px;color:#9a8fb5;margin-top:6px;line-height:1.5`)}>
-          {defaultName
-            ? <>Filled in from your certificate name in <Link href="/settings#public-profile" style={s(`color:#5b21b6;font-weight:600`)}>Settings</Link>.</>
-            : <>Tip: save your certificate name in <Link href="/settings#public-profile" style={s(`color:#5b21b6;font-weight:600`)}>Settings → Public profile</Link> to fill this in next time.</>}
-        </p>
-        {error && <div className="err-msg" role="alert">{error}</div>}
-        <div style={s(`display:flex;justify-content:flex-end;gap:8px;margin-top:20px`)}>
-          <button type="button" className="btn btn-g btn-s" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="btn btn-v btn-s" disabled={busy || name.trim().length < 2}>{busy ? "Issuing…" : "Issue certificate"}</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function TrackCard({ track, open, onToggle, onClaim, onToast }: {
-  track: Track;
-  open: boolean;
-  onToggle: () => void;
-  onClaim: () => void;
-  onToast: (t: string) => void;
-}) {
-  const chip = STATE_CHIP[track.state];
-  const soon = track.state === "coming_soon";
-  const reqDone = track.requirements.filter((r) => r.done).length;
-  const [busy, setBusy] = useState(false);
-
-  const download = async () => {
-    if (!track.certificate) return;
-    setBusy(true);
-    try {
-      await downloadCertificatePdf(track.certificate.serial);
-    } catch (e) {
-      onToast(e instanceof Error ? e.message : "Couldn't download the certificate");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  let action;
-  if (track.state === "issued") {
-    action = <button className="btn btn-v btn-s" onClick={download} disabled={busy}>{busy ? "…" : "Download"}</button>;
-  } else if (track.state === "ready") {
-    action = <button className="btn btn-v btn-s" onClick={onClaim}>Claim</button>;
-  } else if (soon) {
-    action = <button className="btn btn-g btn-s" disabled>Coming soon</button>;
-  } else {
-    action = <button className="btn btn-g btn-s" onClick={onToggle} aria-expanded={open}>{open ? "Hide" : "Requirements"}</button>;
-  }
-
-  return (
-    <div className="card lift" style={s(`padding:16px 18px;${soon ? "opacity:.72" : ""}`)}>
-      <div style={s(`display:flex;align-items:center;gap:16px`)}>
-        <Ring pct={track.pct} />
-        <div style={s(`flex:1;min-width:0`)}>
-          <div style={s(`display:flex;align-items:center;gap:8px;flex-wrap:wrap`)}>
-            <span className="mono" style={s(`font-size:12px;font-weight:700;color:#5b21b6`)}>{track.code}</span>
-            <span className={chip.cls}>{chip.label}</span>
-          </div>
-          <div className="disp" style={s(`font-size:15px;font-weight:600;margin-top:4px`)}>{track.title}</div>
-          <div style={s(`font-size:12px;color:#6a6480;margin-top:3px`)}>
-            {track.level}
-            {soon ? " · content in production" : ` · ${reqDone} / ${track.requirements.length} requirements`}
-          </div>
-        </div>
-        {action}
-      </div>
-      {open && !soon && (
-        <div style={s(`margin-top:14px;padding-top:12px;border-top:1px solid rgba(124,58,237,.12)`)}>
-          <p style={s(`font-size:12.5px;color:#6a6480;line-height:1.55;margin-bottom:10px`)}>{track.summary}</p>
-          <ul style={s(`list-style:none;display:flex;flex-direction:column;gap:8px;padding:0;margin:0`)}>
-            {track.requirements.map((r) => (
-              <li key={r.label} style={s(`display:flex;align-items:center;gap:10px;font-size:13px`)}>
-                <span style={s(`width:20px;height:20px;border-radius:6px;flex:none;display:grid;place-items:center;${r.done ? "background:rgba(62,201,138,.16);color:#1f8a55" : "background:rgba(124,58,237,.08);color:#a79fbe"}`)}>
-                  <Icon name={r.done ? "ic-check" : r.type === "challenge" ? "ic-flag" : r.type === "track" ? "ic-award" : "ic-book"} size={12} />
-                </span>
-                <span style={s(`flex:1;min-width:0;${r.done ? "color:#6a6480" : ""}`)}>
-                  {r.href && !r.done ? <Link href={r.href} style={s(`color:#1f1633;text-decoration:underline;text-decoration-color:rgba(124,58,237,.35)`)}>{r.label}</Link> : r.label}
-                </span>
-                <span style={s(`font-size:11.5px;color:#6a6480;white-space:nowrap`)}>{r.detail}</span>
-              </li>
-            ))}
-          </ul>
-          {track.state === "revoked" && (
-            <p className="set-error" style={s(`margin-top:12px;font-size:12.5px`)}>This certificate was revoked. Contact support if you believe this is a mistake.</p>
-          )}
-        </div>
-      )}
-    </div>
+    </article>
   );
 }
 
 function Skeleton() {
   return (
-    <div className="set-skel" aria-busy="true" aria-label="Loading certifications">
-      <div className="set-skel-bar" style={s(`height:220px;border-radius:20px`)} />
-      {[0, 1, 2, 3].map((i) => <div key={i} className="set-skel-bar" style={s(`height:84px;border-radius:16px`)} />)}
+    <div className="crt-skel" aria-busy="true" aria-label="Loading certificates">
+      <i className="big" />
+      <div><i /><i /><i /></div>
     </div>
   );
 }
 
+/* ───────────── page ───────────── */
 export default function CertificatesScreen() {
   const router = useRouter();
-  const [data, setData] = useState<Overview | null>(null);
+  const [certs, setCerts] = useState<Certificate[] | null>(null);
+  const [events, setEvents] = useState<ArenaEvent[]>([]);
   const [error, setError] = useState<CertApiError | null>(null);
-  const [openCode, setOpenCode] = useState<string | null>(null);
-  const [claiming, setClaiming] = useState<Track | null>(null);
   const [toast, setToast] = useState("");
   const [serial, setSerial] = useState("");
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setData(await fetchOverview());
+      const overview = await fetchOverview();
+      setCerts([...(overview.events || [])].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)));
     } catch (e) {
       setError(e instanceof CertApiError ? e : new CertApiError(0, "Something went wrong"));
     }
+    // Events whose certificate score was reached but not claimed (best effort)
+    fetchEvents().then(setEvents).catch(() => setEvents([]));
   }, []);
 
   useEffect(() => {
@@ -331,26 +219,10 @@ export default function CertificatesScreen() {
 
   const clearToast = useCallback(() => setToast(""), []);
 
-  const issued = data
-    ? [
-        ...data.tracks.filter((t) => t.certificate && t.state === "issued").map((t) => t.certificate!),
-        ...(data.events || []).filter((c) => c.status === "valid"),
-      ]
-    : [];
-  const featured = issued.sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))[0] || null;
-  const active = data
-    ? data.tracks
-        .filter((t) => ["ready", "in_progress", "not_started"].includes(t.state))
-        .sort((a, b) => (a.state === "ready" ? -1 : b.state === "ready" ? 1 : b.pct - a.pct))
-    : [];
-  const next = active[0] || null;
-  const nextReq = next ? next.requirements.find((r) => !r.done) : null;
-
-  const onClaimed = (cert: Certificate) => {
-    setClaiming(null);
-    setToast(`${cert.trackCode} certificate issued`);
-    load();
-  };
+  const valid = useMemo(() => (certs || []).filter((c) => c.status === "valid"), [certs]);
+  const featured = valid[0] || null;
+  const claimable = events.filter((e) => e.reachedMinScore && !e.certificate);
+  const bestScore = valid.reduce((m, c) => Math.max(m, c.score || 0), 0);
 
   const submitVerify = (e: React.FormEvent) => {
     e.preventDefault();
@@ -358,99 +230,106 @@ export default function CertificatesScreen() {
   };
 
   return (
-    <div data-screen>
-      <div style={s(`display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:22px`)}>
-        <div>
-          <div className="eyebrow" style={s(`margin-bottom:8px`)}>Your credentials</div>
-          <h1 className="disp" style={s(`font-size:30px;font-weight:600`)}><span className="grad">Certificates</span></h1>
-          <p className="lead" style={s(`margin-top:8px`)}>
-            {data
-              ? `${data.counts.issued} issued · ${data.counts.inProgress} in progress · `
-              : "Earn certificates by completing modules and hands-on labs · "}
-            verify any certificate by serial at <Link href="/verify" style={s(`color:#5b21b6;font-weight:600`)}>/verify</Link>
-          </p>
+    <div data-screen className="crt">
+      {/* ─── hero ─── */}
+      <header className="lb-hero crt-hero">
+        <div className="lb-hero-bg" aria-hidden="true">
+          <i className="o1" /><i className="o2" /><i className="o3" />
+          <span className="lb-hero-grid" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <b key={i} style={{ ["--x" as string]: `${(i * 41 + 9) % 100}%`, ["--y" as string]: `${(i * 57 + 13) % 100}%`, ["--t" as string]: `${(i % 5) * 0.6}s` }} />
+          ))}
         </div>
-        <img src="/bird-head.jpg" alt="" className="float hide-sm" style={s(`width:66px;height:66px;border-radius:18px;object-fit:cover;border:1px solid rgba(124,58,237,.2)`)} />
-      </div>
+        <div className="lb-hero-copy">
+          <div className="lb-hero-eyebrow"><Icon name="ic-award" size={14} /><span>CTF Arena</span></div>
+          <h1 className="disp">Certifi<span>cates</span></h1>
+          <p>Verifiable certificates from CTF Arena events. Anyone can check a serial at <Link href="/verify" className="crt-hero-link">/verify</Link>.</p>
+        </div>
+        <div className="lb-hero-stats">
+          <div><span className="disp"><CountUp value={valid.length} /></span><small>earned</small></div>
+          <div><span className="disp"><CountUp value={bestScore} /></span><small>best score</small></div>
+          <div className={claimable.length ? "mine" : ""}><span className="disp"><CountUp value={claimable.length} /></span><small>ready to claim</small></div>
+        </div>
+      </header>
 
       {error ? (
-        <div className="card" style={s(`padding:26px;text-align:center`)} role="alert">
-          <p className="set-error">{error.message}</p>
-          <div style={s(`display:flex;gap:8px;justify-content:center;margin-top:14px`)}>
-            {error.status === 401
-              ? <Link className="btn btn-v btn-s" href="/login">Sign in</Link>
-              : <button className="btn btn-v btn-s" onClick={load}>Try again</button>}
-          </div>
+        <div className="crt-error" role="alert">
+          <Icon name="ic-x" size={18} />
+          <p>{error.message}</p>
+          {error.status === 401
+            ? <Link className="btn btn-v btn-s" href="/login">Sign in</Link>
+            : <button className="btn btn-v btn-s" onClick={load}>Try again</button>}
         </div>
+      ) : !certs ? (
+        <Skeleton />
       ) : (
-        <div className="cm-grid" style={s(`display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start`)}>
-          <div>
-            {!data ? <Skeleton /> : (
-              <>
-                {featured ? <FeaturedCertificate cert={featured} onToast={setToast} /> : <EmptyFeatured next={next} />}
-                <div className="eyebrow" style={s(`margin:26px 0 12px`)}>All certification tracks</div>
-                <div style={s(`display:flex;flex-direction:column;gap:12px`)}>
-                  {data.tracks.map((t) => (
-                    <TrackCard
-                      key={t.code}
-                      track={t}
-                      open={openCode === t.code}
-                      onToggle={() => setOpenCode(openCode === t.code ? null : t.code)}
-                      onClaim={() => setClaiming(t)}
-                      onToast={setToast}
-                    />
-                  ))}
-                </div>
-                {data.events && data.events.length > 0 && (
-                  <>
-                    <div className="eyebrow" style={s(`margin:26px 0 12px`)}>CTF Arena event certificates</div>
-                    <div style={s(`display:flex;flex-direction:column;gap:10px`)}>
-                      {data.events.map((c) => <EventCertificateRow key={c.serial} cert={c} onToast={setToast} />)}
-                    </div>
-                  </>
-                )}
-              </>
-            )}
-          </div>
+        <>
+          {featured ? <Showcase cert={featured} onToast={setToast} /> : <EmptyShowcase />}
 
-          <div style={s(`display:flex;flex-direction:column;gap:16px`)}>
-            {next && (
-              <div className="card" style={s(`padding:20px`)}>
-                <div className="eyebrow" style={s(`margin-bottom:8px`)}>Next up · {next.code}</div>
-                <div style={s(`font-size:13px;color:#4a4560;line-height:1.55`)}>
-                  {next.state === "ready"
-                    ? `Every requirement for ${next.title} is complete. Claim your certificate.`
-                    : `${next.pct}% complete · ${next.requirements.filter((r) => !r.done).length} requirement(s) left${nextReq ? ` · next: ${nextReq.label}` : ""}`}
-                </div>
-                {next.state === "ready" ? (
-                  <button className="btn btn-v btn-s" style={s(`margin-top:14px;width:100%;justify-content:center`)} onClick={() => setClaiming(next)}>Claim certificate</button>
-                ) : nextReq && nextReq.href ? (
-                  <Link className="btn btn-v btn-s" href={nextReq.href} style={s(`margin-top:14px;width:100%;justify-content:center`)}>Continue track</Link>
-                ) : null}
-              </div>
-            )}
-            <div className="card" style={s(`padding:20px`)}>
-              <div className="eyebrow" style={s(`margin-bottom:10px`)}>How it works</div>
-              <div style={s(`display:flex;flex-direction:column;gap:9px;font-size:13px`)}>
-                {["Complete each track's learn-path modules", "Capture the flag in its hands-on labs", "Claim: we check your progress and issue a serial", "Anyone can verify the serial online"].map((t) => (
-                  <div key={t} style={s(`display:flex;gap:8px;align-items:flex-start`)}>
-                    <Icon name="ic-check" size={14} style={s(`flex:none;margin-top:2px;stroke:#7c3aed`)} />{t}
+          <div className="crt-grid">
+            <div className="crt-main">
+              {/* unclaimed */}
+              {claimable.length > 0 && (
+                <section className="crt-sec">
+                  <div className="crt-sec-h"><h2 className="disp">Ready to claim</h2><span className="crt-sec-sub">You reached the certificate score</span></div>
+                  <div className="crt-claims">
+                    {claimable.map((e, i) => (
+                      <Link key={e.id} href={eventHref(e.id)} className="crt-claim" style={{ ["--i" as string]: i }}>
+                        <span className="crt-claim-ic"><Icon name="ic-award" size={20} /></span>
+                        <span className="crt-claim-t">
+                          <b className="disp">{e.title}</b>
+                          <small>{e.myScore} pts · certificate at {e.minScore}</small>
+                        </span>
+                        <span className="btn btn-v btn-s">Claim <Icon name="ic-arrow" size={13} /></span>
+                      </Link>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </section>
+              )}
+
+              {/* collection */}
+              {certs.length > 0 && (
+                <section className="crt-sec">
+                  <div className="crt-sec-h"><h2 className="disp">Your CTF certificates</h2><span className="crt-sec-sub">{certs.length} certificate{certs.length === 1 ? "" : "s"}</span></div>
+                  <div className="crt-gallery">
+                    {certs.map((c, i) => <CertTile key={c.serial} cert={c} index={i} onToast={setToast} />)}
+                  </div>
+                </section>
+              )}
             </div>
-            <form className="card" style={s(`padding:20px`)} onSubmit={submitVerify}>
-              <label htmlFor="verify-serial" className="eyebrow" style={s(`display:block;margin-bottom:10px`)}>Verify a certificate</label>
-              <input id="verify-serial" className="in mono" placeholder="CCSF-4KQ2-8XF1-9MT3" value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={30} />
-              <button className="btn btn-g btn-s" style={s(`margin-top:10px;width:100%;justify-content:center`)} disabled={!serial.trim()}>Verify</button>
-            </form>
+
+            <aside className="crt-rail">
+              <form className="card crt-card crt-verify" onSubmit={submitVerify}>
+                <span className="crt-verify-ic"><Icon name="ic-shield" size={20} /></span>
+                <label htmlFor="verify-serial" className="disp">Verify a certificate</label>
+                <p>Enter a serial to confirm it was issued by CyberThulir.</p>
+                <div className="crt-verify-row">
+                  <input id="verify-serial" className="in mono" placeholder="CT-XXXX-XXXX" value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={30} />
+                  <button className="btn btn-v btn-s" disabled={!serial.trim()} aria-label="Verify"><Icon name="ic-search" size={15} /></button>
+                </div>
+              </form>
+
+              <div className="card crt-card">
+                <div className="eyebrow">How it works</div>
+                <ol className="crt-steps">
+                  {[
+                    { icon: "ic-swords", t: "Compete in an event", d: "Reach the event's certificate score before it ends." },
+                    { icon: "ic-award", t: "Claim it", d: "Enter your name on the event page. We issue a serial." },
+                    { icon: "ic-download", t: "Download & share", d: "Get the PDF, share the link or add it to LinkedIn." },
+                    { icon: "ic-shield", t: "Anyone can verify", d: "The serial proves it's genuine, online, any time." },
+                  ].map((st, i) => (
+                    <li key={st.t} style={{ ["--i" as string]: i }}>
+                      <span className="crt-step-ic"><Icon name={st.icon} size={15} /></span>
+                      <div><b>{st.t}</b><span>{st.d}</span></div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </aside>
           </div>
-        </div>
+        </>
       )}
 
-      {claiming && data && (
-        <ClaimDialog track={claiming} defaultName={data.defaultName} onClose={() => setClaiming(null)} onClaimed={onClaimed} />
-      )}
       {toast && <Toast text={toast} onDone={clearToast} />}
     </div>
   );

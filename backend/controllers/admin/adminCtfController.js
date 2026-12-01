@@ -44,6 +44,9 @@ const warningsFor = (slugs) =>
         return [];
     });
 
+// Highest certificate score an admin may set for an event
+const MAX_MIN_SCORE = 1000;
+
 const totalPoints = (slugs) =>
     slugs.map(findChallenge).filter(Boolean).reduce((sum, c) => sum + c.manifest.points, 0);
 
@@ -118,7 +121,9 @@ const parseBody = async (body, { allowed, current }) => {
     }
     if (has("minScore")) {
         const minScore = String(body.minScore).trim() === "" ? NaN : Number(body.minScore);
-        if (!Number.isInteger(minScore) || minScore < 0) errors.push("minScore must be a whole number, 0 or more");
+        if (!Number.isInteger(minScore) || minScore < 0 || minScore > MAX_MIN_SCORE) {
+            errors.push(`The certificate score must be a whole number from 0 to ${MAX_MIN_SCORE}`);
+        }
         fields.minScore = minScore;
     }
     // Every API field is text (Middleware/validateInput.js), so the challenges
@@ -138,11 +143,8 @@ const parseBody = async (body, { allowed, current }) => {
     if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
         errors.push("The event must end after it starts");
     }
-    const slugs = challenges || (current ? current.challenges : []);
-    const minScore = fields.minScore !== undefined ? fields.minScore : current ? current.minScore : 0;
-    if (slugs.length > 0 && Number.isInteger(minScore) && minScore > totalPoints(slugs)) {
-        errors.push(`The certificate score (${minScore}) is more than all the challenges are worth (${totalPoints(slugs)})`);
-    }
+    // The certificate score is capped at MAX_MIN_SCORE, not at what the
+    // event's challenges are worth (it may be set before they're all added).
 
     return { fields, challenges, errors };
 };

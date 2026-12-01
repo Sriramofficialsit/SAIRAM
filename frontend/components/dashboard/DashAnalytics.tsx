@@ -1,13 +1,11 @@
+import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { shortDay, timeAgo, type Dashboard, type Difficulty } from "@/lib/dashboard";
+import { eventHref, type ArenaEvent } from "@/lib/arena";
 
-const GOAL = 100; // daily XP target drawn on the trend (the same one as today's goals)
-
-const ACT = [
-  { k: "stages", label: "Lesson stages", c: "#7c3aed" },
-  { k: "topics", label: "Topics completed", c: "#38bdf8" },
-  { k: "flags", label: "CTF flags", c: "#fb7185" },
-] as const;
+// Dashboard charts, limited to the Cyber Range and CTF Arena events:
+// flags per week, challenges by difficulty, event scores vs the
+// certificate score, and recent captures.
 
 const DIFF: { k: Difficulty; l: string; c: string }[] = [
   { k: "easy", l: "Easy", c: "#2dd4a7" },
@@ -15,9 +13,6 @@ const DIFF: { k: Difficulty; l: string; c: string }[] = [
   { k: "hard", l: "Hard", c: "#fb7185" },
   { k: "insane", l: "Insane", c: "#7c3aed" },
 ];
-
-const HEAT_COL = ["rgba(124,58,237,.08)", "#ddd0fb", "#b79cf5", "#8b5cf6", "#5b21b6"];
-const heatLevel = (n: number) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
 
 /** A round axis maximum and its tick step, e.g. 137 -> { max: 150, step: 50 } */
 function niceScale(value: number, ticks = 4) {
@@ -27,67 +22,38 @@ function niceScale(value: number, ticks = 4) {
   return { max: step * ticks, step };
 }
 
-/* ── helpers ───────────────────────────────────────────── */
-const pt = (i: number, n: number, v: number, max: number, w: number, h: number, pad: [number, number, number, number]) => {
-  const [t, r, b, l] = pad;
-  return [l + (i / Math.max(n - 1, 1)) * (w - l - r), t + (1 - v / max) * (h - t - b)] as const;
-};
-
-function XpTrend({ days }: { days: Dashboard["xpDaily"] }) {
-  const W = 620, H = 220, pad: [number, number, number, number] = [16, 12, 28, 38];
-  const { max, step } = niceScale(Math.max(...days.map((d) => d.xp), GOAL * 1.5));
-  const pts = days.map((d, i) => pt(i, days.length, d.xp, max, W, H, pad));
-  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const area = `${line} L${pts[pts.length - 1][0]} ${H - pad[2]} L${pts[0][0]} ${H - pad[2]}Z`;
-  const gy = pt(0, 2, GOAL, max, W, H, pad)[1];
-  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="da-svg" role="img" aria-label={`XP earned per day over the last ${days.length} days`}>
-      <defs><linearGradient id="da-xp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7c3aed" stopOpacity=".35" /><stop offset="1" stopColor="#7c3aed" stopOpacity="0" /></linearGradient></defs>
-      {ticks.map((g) => {
-        const y = pt(0, 2, g, max, W, H, pad)[1];
-        return <g key={g}><line x1={pad[3]} x2={W - pad[1]} y1={y} y2={y} stroke="rgba(124,58,237,.12)" /><text x={pad[3] - 8} y={y + 3} textAnchor="end" className="da-tick">{g}</text></g>;
-      })}
-      <line x1={pad[3]} x2={W - pad[1]} y1={gy} y2={gy} stroke="#2dd4a7" strokeDasharray="5 5" strokeWidth="1.5" />
-      <text x={W - pad[1]} y={gy - 5} textAnchor="end" className="da-tick" fill="#12967a">Daily goal · {GOAL} XP</text>
-      <path d={area} fill="url(#da-xp)" />
-      <path d={line} fill="none" stroke="#7c3aed" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
-      {pts.map(([x, y], i) => (
-        <g key={days[i].day}>
-          <circle cx={x} cy={y} r={i === pts.length - 1 ? 5 : 3.2} fill={days[i].xp >= GOAL ? "#7c3aed" : "#fff"} stroke="#7c3aed" strokeWidth="2"><title>{`${shortDay(days[i].day)}: ${days[i].xp} XP`}</title></circle>
-          {(i % 2 === 1 || i === pts.length - 1) && (
-            <text x={x} y={H - 8} textAnchor="middle" className="da-tick">{i === pts.length - 1 ? "Today" : shortDay(days[i].day)}</text>
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-function ActivityBars({ weeks }: { weeks: Dashboard["weekly"] }) {
-  const W = 360, H = 220, pad = { t: 16, r: 8, b: 28, l: 28 };
-  const totals = weeks.map((w) => w.stages + w.topics + w.flags);
-  const { max, step } = niceScale(Math.max(...totals, 4), 3);
+/* ── flags captured per week ───────────────────────────── */
+function FlagBars({ weeks }: { weeks: Dashboard["weekly"] }) {
+  const W = 620, H = 220, pad = { t: 18, r: 10, b: 28, l: 30 };
+  const { max, step } = niceScale(Math.max(...weeks.map((w) => w.flags), 4), 4);
   const bw = (W - pad.l - pad.r) / weeks.length;
   const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
   const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="da-svg" role="img" aria-label="Completed items per week, by type">
-      {ticks.map((g) => <g key={g}><line x1={pad.l} x2={W - pad.r} y1={y(g)} y2={y(g)} stroke="rgba(124,58,237,.12)" /><text x={pad.l - 6} y={y(g) + 3} textAnchor="end" className="da-tick">{g}</text></g>)}
+    <svg viewBox={`0 0 ${W} ${H}`} className="da-svg" role="img" aria-label="Flags captured per week">
+      <defs>
+        <linearGradient id="dx-flag" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fb7185" /><stop offset="1" stopColor="#7c3aed" />
+        </linearGradient>
+      </defs>
+      {ticks.map((g) => (
+        <g key={g}>
+          <line x1={pad.l} x2={W - pad.r} y1={y(g)} y2={y(g)} stroke="rgba(124,58,237,.12)" />
+          <text x={pad.l - 8} y={y(g) + 3} textAnchor="end" className="da-tick">{g}</text>
+        </g>
+      ))}
       {weeks.map((w, i) => {
-        let acc = 0;
-        const x = pad.l + i * bw + bw * 0.2;
-        const label = i === weeks.length - 1 ? "This wk" : shortDay(w.week);
+        const x = pad.l + i * bw + bw * 0.22;
+        const last = i === weeks.length - 1;
         return (
           <g key={w.week}>
-            {ACT.map((a) => {
-              const v = w[a.k];
-              const y0 = y(acc), y1 = y(acc + v);
-              acc += v;
-              return v ? <rect key={a.k} x={x} y={y1} width={bw * 0.6} height={y0 - y1} fill={a.c} rx="2"><title>{`Week of ${shortDay(w.week)} · ${a.label}: ${v}`}</title></rect> : null;
-            })}
-            {totals[i] > 0 && <text x={x + bw * 0.3} y={y(totals[i]) - 5} textAnchor="middle" className="da-tick" fontWeight="700">{totals[i]}</text>}
-            <text x={x + bw * 0.3} y={H - 8} textAnchor="middle" className="da-tick">{label}</text>
+            {w.flags > 0 && (
+              <rect x={x} y={y(w.flags)} width={bw * 0.56} height={y(0) - y(w.flags)} rx="6" fill="url(#dx-flag)" opacity={last ? 1 : 0.75} className="dx-bar" style={{ animationDelay: `${i * 60}ms` }}>
+                <title>{`Week of ${shortDay(w.week)}: ${w.flags} flag${w.flags === 1 ? "" : "s"}`}</title>
+              </rect>
+            )}
+            {w.flags > 0 && <text x={x + bw * 0.28} y={y(w.flags) - 6} textAnchor="middle" className="da-tick" fontWeight="700">{w.flags}</text>}
+            <text x={x + bw * 0.28} y={H - 8} textAnchor="middle" className="da-tick" fontWeight={last ? 700 : 400}>{last ? "This wk" : shortDay(w.week)}</text>
           </g>
         );
       })}
@@ -95,30 +61,7 @@ function ActivityBars({ weeks }: { weeks: Dashboard["weekly"] }) {
   );
 }
 
-function Radar({ modules }: { modules: Dashboard["modules"] }) {
-  const S = 260, c = S / 2, R = 84, n = modules.length;
-  const p = (i: number, v: number) => {
-    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-    return [c + Math.cos(a) * R * (v / 100), c + Math.sin(a) * R * (v / 100)] as const;
-  };
-  const poly = (k: "me" | "avg") => modules.map((m, i) => p(i, Math.max(m[k], 2)).map((x) => x.toFixed(1)).join(",")).join(" ");
-  return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="da-svg da-sq" role="img" aria-label="Module progress: you versus the average learner">
-      <defs>
-        <radialGradient id="da-radar-me" cx="50%" cy="50%" r="70%">
-          <stop offset="0" stopColor="#a78bfa" stopOpacity=".6" /><stop offset="1" stopColor="#7c3aed" stopOpacity=".2" />
-        </radialGradient>
-      </defs>
-      {[25, 50, 75, 100].map((g) => <polygon key={g} points={modules.map((_, i) => p(i, g).join(",")).join(" ")} fill="none" stroke="rgba(124,58,237,.13)" />)}
-      {modules.map((_, i) => { const [x, y] = p(i, 100); return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="rgba(124,58,237,.1)" />; })}
-      <polygon points={poly("avg")} fill="rgba(56,189,248,.12)" stroke="#38bdf8" strokeWidth="1.6" strokeDasharray="4 4" strokeLinejoin="round" />
-      <polygon points={poly("me")} fill="url(#da-radar-me)" stroke="#7c3aed" strokeWidth="2.4" strokeLinejoin="round" />
-      {modules.map((m, i) => { const [x, y] = p(i, Math.max(m.me, 2)); return <circle key={m.num} cx={x} cy={y} r="3.6" fill="#7c3aed" stroke="#fff" strokeWidth="1.6"><title>{`Module ${m.num} · ${m.title}: you ${m.me}% · average ${m.avg}%`}</title></circle>; })}
-      {modules.map((m, i) => { const [x, y] = p(i, 120); return <text key={m.num} x={x} y={y + 3} textAnchor="middle" className="da-tick" fontWeight="600"><title>{m.title}</title>M{m.num}</text>; })}
-    </svg>
-  );
-}
-
+/* ── challenges by difficulty ──────────────────────────── */
 function Donut({ ctf }: { ctf: Dashboard["ctf"] }) {
   const total = ctf.solved;
   const pct = ctf.total ? Math.round((total / ctf.total) * 100) : 0;
@@ -126,14 +69,9 @@ function Donut({ ctf }: { ctf: Dashboard["ctf"] }) {
   let off = 0;
   return (
     <svg viewBox="0 0 150 150" className="da-svg da-sq" role="img" aria-label="Challenges solved by difficulty">
-      <defs>
-        <filter id="da-donut-glow" x="-40%" y="-40%" width="180%" height="180%">
-          <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#150f23" floodOpacity=".18" />
-        </filter>
-      </defs>
       <circle cx="75" cy="75" r={R} fill="none" stroke="rgba(124,58,237,.09)" strokeWidth="16" />
       {total > 0 && (
-        <g transform="rotate(-90 75 75)" style={{ filter: "url(#da-donut-glow)" }}>
+        <g transform="rotate(-90 75 75)">
           {DIFF.filter((d) => ctf.byDifficulty[d.k] > 0).map((d) => {
             const len = (ctf.byDifficulty[d.k] / total) * C;
             const el = <circle key={d.k} cx="75" cy="75" r={R} fill="none" stroke={d.c} strokeWidth="16" strokeLinecap="round" strokeDasharray={`${Math.max(len - gap, 0)} ${C - len + gap}`} strokeDashoffset={-off}><title>{`${d.l}: ${ctf.byDifficulty[d.k]}`}</title></circle>;
@@ -149,61 +87,77 @@ function Donut({ ctf }: { ctf: Dashboard["ctf"] }) {
   );
 }
 
-const RECENT_ICON = { stage: "ic-book", topic: "ic-check", chest: "ic-chest", flag: "ic-flag" } as const;
-const RECENT_COLOR = { stage: "#7c3aed", topic: "#10b981", chest: "#f5a524", flag: "#f43f5e" } as const;
+/* ── my CTF events: score vs certificate score ─────────── */
+function EventScores({ events }: { events: ArenaEvent[] }) {
+  const mine = events
+    .filter((e) => e.registered && e.phase !== "upcoming")
+    .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+    .slice(0, 5);
+  if (mine.length === 0) {
+    return (
+      <div className="da-empty dx-empty">
+        <span>Join a CTF Arena event to see your score against its certificate score here.</span>
+        <Link href="/ctf" className="btn btn-v btn-s">Browse events</Link>
+      </div>
+    );
+  }
+  const max = Math.max(...mine.map((e) => Math.max(e.myScore, e.minScore)), 1);
+  return (
+    <ul className="dx-ev-bars">
+      {mine.map((e, i) => {
+        const done = e.reachedMinScore;
+        return (
+          <li key={e.id} style={{ ["--i" as string]: i }}>
+            <div className="dx-ev-top">
+              <Link href={eventHref(e.id)} className="dx-ev-name">{e.title}</Link>
+              {e.phase === "live" && <span className="dx-live"><i />Live</span>}
+              <span className={`dx-ev-score${done ? " ok" : ""}`}>{e.myScore} <small>/ {e.minScore} pts</small></span>
+            </div>
+            <div className="dx-ev-track">
+              <i className={done ? "ok" : ""} style={{ width: `${Math.max((e.myScore / max) * 100, 1.5)}%` }} />
+              <b style={{ left: `${(e.minScore / max) * 100}%` }} title={`Certificate at ${e.minScore} pts`} />
+            </div>
+            <div className="dx-ev-sub">
+              {e.mySolves} solved · {done ? (e.certificate ? "certificate claimed" : "certificate score reached") : `${Math.max(0, e.minScore - e.myScore)} pts to the certificate`}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
-function RecentActivity({ items }: { items: Dashboard["recent"] }) {
-  if (items.length === 0) {
-    return <p className="da-empty">Nothing yet. Finish a lesson stage or capture a flag and it shows up here.</p>;
+/* ── recent captures ───────────────────────────────────── */
+function RecentCaptures({ items }: { items: Dashboard["recent"] }) {
+  const flags = items.filter((r) => r.kind === "flag").slice(0, 6);
+  if (flags.length === 0) {
+    return <p className="da-empty">No flags yet. Capture one in the Cyber Range and it shows up here.</p>;
   }
   return (
     <ul className="da-recent">
-      {items.map((r, i) => (
+      {flags.map((r, i) => (
         <li key={`${r.at}-${i}`}>
-          <span className="da-recent-ic" style={{ color: RECENT_COLOR[r.kind], background: `${RECENT_COLOR[r.kind]}1a` }}>
-            <Icon name={RECENT_ICON[r.kind]} size={14} />
+          <span className="da-recent-ic" style={{ color: "#f43f5e", background: "#f43f5e1a" }}><Icon name="ic-flag" size={14} /></span>
+          <span className="dx-rc-t">
+            <span className="da-recent-label">{r.label.replace(/^Captured the flag · /, "")}</span>
+            <small>{timeAgo(r.at)}</small>
           </span>
-          <span className="da-recent-label">{r.label}</span>
-          <span className="da-recent-gain">{r.kind === "flag" ? `+${r.points} pts` : `+${r.xp} XP`}</span>
-          <span className="da-recent-when">{timeAgo(r.at)}</span>
+          <span className="da-recent-gain">+{r.points} pts</span>
         </li>
       ))}
     </ul>
   );
 }
 
-function Heatmap({ days }: { days: Dashboard["heat"] }) {
-  return (
-    <div>
-      <div className="da-heat" role="img" aria-label={`Activity per day, last ${days.length / 7} weeks`}>
-        {days.map((d) =>
-          d.count === null ? (
-            <i key={d.day} className="future" />
-          ) : (
-            <i key={d.day} style={{ background: HEAT_COL[heatLevel(d.count)] }} title={`${shortDay(d.day)}: ${d.count} ${d.count === 1 ? "activity" : "activities"}`} />
-          ),
-        )}
-      </div>
-      <div className="da-heat-legend"><span>Less</span>{HEAT_COL.map((c) => <i key={c} style={{ background: c }} />)}<span>More</span></div>
-    </div>
-  );
-}
-
 /* ── section ───────────────────────────────────────────── */
-export function DashAnalytics({ data }: { data: Dashboard }) {
-  const xp14 = data.xpDaily.reduce((s, d) => s + d.xp, 0);
-  const activeDays = data.heat.filter((d) => (d.count || 0) > 0).length;
+export function DashAnalytics({ data, events }: { data: Dashboard; events: ArenaEvent[] | null }) {
+  const flags = data.weekly.reduce((s, w) => s + w.flags, 0);
   return (
     <section className="da" aria-label="Analytics">
-      <div className="da-grid">
-        <div className="dq-card da-card da-w3">
-          <div className="da-h"><b>XP per day</b><span>{xp14.toLocaleString()} XP in the last {data.xpDaily.length} days · filled dots hit the goal</span></div>
-          <XpTrend days={data.xpDaily} />
-        </div>
-        <div className="dq-card da-card">
-          <div className="da-h"><b>Module progress</b><span>You vs the average learner</span></div>
-          <Radar modules={data.modules} />
-          <div className="da-legend"><span><i style={{ background: "#7c3aed" }} />You</span><span><i style={{ background: "#38bdf8" }} />Average</span></div>
+      <div className="da-grid dx-grid">
+        <div className="dq-card da-card da-w2">
+          <div className="da-h"><b>Flags captured per week</b><span>{flags} in the last {data.weekly.length} weeks in the Cyber Range</span></div>
+          <FlagBars weeks={data.weekly} />
         </div>
         <div className="dq-card da-card">
           <div className="da-h"><b>Challenges by difficulty</b><span>{data.ctf.solved} solved of {data.ctf.total} in the Cyber Range</span></div>
@@ -214,18 +168,13 @@ export function DashAnalytics({ data }: { data: Dashboard }) {
             ))}
           </div>
         </div>
-        <div className="dq-card da-card">
-          <div className="da-h"><b>Weekly activity</b><span>Completed items per week</span></div>
-          <ActivityBars weeks={data.weekly} />
-          <div className="da-legend">{ACT.map((a) => <span key={a.k}><i style={{ background: a.c }} />{a.label}</span>)}</div>
-        </div>
         <div className="dq-card da-card da-w2">
-          <div className="da-h"><b>Recent activity</b><span>Your latest rewards</span></div>
-          <RecentActivity items={data.recent} />
+          <div className="da-h"><b>CTF event scores</b><span>Your points against each event&apos;s certificate score (marker)</span></div>
+          {events ? <EventScores events={events} /> : <p className="da-empty">Loading events…</p>}
         </div>
         <div className="dq-card da-card">
-          <div className="da-h"><b>Consistency</b><span>{activeDays} active day{activeDays === 1 ? "" : "s"} · last 5 weeks, Mon → Sun</span></div>
-          <Heatmap days={data.heat} />
+          <div className="da-h"><b>Recent captures</b><span>Your latest flags</span></div>
+          <RecentCaptures items={data.recent} />
         </div>
       </div>
     </section>

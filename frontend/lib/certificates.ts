@@ -73,12 +73,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const fetchOverview = () => request<Overview>("/api/certificates");
 
-export const claimCertificate = (code: string, name: string) =>
-  request<{ certificate: Certificate; created: boolean }>(`/api/certificates/tracks/${encodeURIComponent(code)}/claim`, {
-    method: "POST",
-    body: JSON.stringify({ name }),
-  });
-
 // CTF Arena: claim an event's certificate once the event score reaches its minimum
 export const claimEventCertificate = (eventId: string, name: string) =>
   request<{ certificate: Certificate; created: boolean }>(`/api/ctf/events/${encodeURIComponent(eventId)}/certificate`, {

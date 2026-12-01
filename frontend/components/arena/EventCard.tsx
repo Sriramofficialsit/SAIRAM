@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { s } from "@/lib/style";
-import { eventHref, formatWhen, timeUntil, type ArenaEvent } from "@/lib/arena";
+import { Icon } from "@/components/Icon";
+import { eventElapsedPct, eventHref, formatWhen, timeUntil, type ArenaEvent } from "@/lib/arena";
 import { downloadCertificatePdf } from "@/lib/certificates";
 
 // The event certificate on the card: download it, or claim it on the event page
@@ -13,7 +13,7 @@ function CardCertificate({ event }: { event: ArenaEvent }) {
   const cert = event.certificate;
 
   if (cert && cert.status === "revoked") {
-    return <div style={s(`font-size:12px;color:#b4323a;font-weight:600`)}>Your certificate for this event was revoked.</div>;
+    return <div className="ec-cert no">Your certificate for this event was revoked.</div>;
   }
   if (cert) {
     const download = async () => {
@@ -28,18 +28,20 @@ function CardCertificate({ event }: { event: ArenaEvent }) {
       }
     };
     return (
-      <div style={s(`display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:rgba(62,201,138,.1)`)}>
-        <span style={s(`flex:1;min-width:140px;font-size:12.5px;font-weight:700;color:#1f8a55`)}>Certificate earned <span className="mono" style={s(`font-weight:600;color:#4a3d6b`)}>{cert.serial}</span></span>
-        <button type="button" className="btn btn-v btn-s" onClick={download} disabled={busy}>{busy ? "Preparing…" : "Download PDF"}</button>
-        {error && <span role="alert" style={s(`width:100%;font-size:11.5px;color:#b4323a`)}>{error}</span>}
+      <div className="ec-cert ok">
+        <Icon name="ic-award" size={16} />
+        <span>Certificate earned <span className="mono">{cert.serial}</span></span>
+        <button type="button" className="btn btn-v btn-s" onClick={download} disabled={busy}>{busy ? "Preparing…" : "PDF"}</button>
+        {error && <span role="alert" className="ec-err">{error}</span>}
       </div>
     );
   }
   if (event.reachedMinScore) {
     return (
-      <div style={s(`display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:rgba(124,58,237,.08)`)}>
-        <span style={s(`flex:1;min-width:140px;font-size:12.5px;font-weight:700;color:#5b21b6`)}>You reached the certificate score</span>
-        <Link href={eventHref(event.id)} className="btn btn-v btn-s">Claim certificate</Link>
+      <div className="ec-cert ready">
+        <Icon name="ic-award" size={16} />
+        <span>Certificate score reached</span>
+        <Link href={eventHref(event.id)} className="btn btn-v btn-s">Claim</Link>
       </div>
     );
   }
@@ -47,54 +49,66 @@ function CardCertificate({ event }: { event: ArenaEvent }) {
 }
 
 export const PHASE_BADGE: Record<string, { label: string; cls: string }> = {
-  live: { label: "Live now", cls: "st-ok" },
+  live: { label: "Live now", cls: "st-no" },
   upcoming: { label: "Upcoming", cls: "st-info" },
   ended: { label: "Ended", cls: "st-v" },
 };
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 /** One event in the CTF Arena list */
-export function EventCard({ event, now, onRegister, busy }: { event: ArenaEvent; now: number; onRegister: (e: ArenaEvent) => void; busy: boolean }) {
-  const badge = PHASE_BADGE[event.phase];
+export function EventCard({ event, now, onRegister, busy, index = 0 }: { event: ArenaEvent; now: number; onRegister: (e: ArenaEvent) => void; busy: boolean; index?: number }) {
   const when =
     event.phase === "upcoming" ? `Starts in ${timeUntil(event.startsAt, now)}`
     : event.phase === "live" ? `Ends in ${timeUntil(event.endsAt, now)}`
     : `Ended ${formatWhen(event.endsAt)}`;
+  const certPct = event.minScore > 0 ? Math.min(100, (event.myScore / event.minScore) * 100) : event.reachedMinScore ? 100 : 0;
 
   return (
-    <div className="card lift" style={s(`padding:20px;display:flex;flex-direction:column;gap:10px`)}>
-      <div style={s(`display:flex;align-items:center;justify-content:space-between;gap:8px`)}>
-        <span className={`st ${badge.cls}`}>{badge.label}</span>
-        <span style={s(`font-size:12px;font-weight:700;color:${event.phase === "live" ? "#1f8a55" : "#6a6480"}`)}>{when}</span>
-      </div>
-      <h3 className="disp" style={s(`font-size:17px;font-weight:600;line-height:1.3`)}>{event.title}</h3>
-      <div style={s(`font-size:12px;color:#7a7489`)}>{formatWhen(event.startsAt)} → {formatWhen(event.endsAt)}</div>
-      <div style={s(`display:flex;gap:6px;flex-wrap:wrap`)}>
-        <span className="chip">{event.challengeCount} challenge{event.challengeCount === 1 ? "" : "s"}</span>
-        <span className="chip">{event.participants} player{event.participants === 1 ? "" : "s"}</span>
-        <span className="chip">Certificate at {event.minScore} pts</span>
-        {event.collegeOnly && <span className="chip">Your college</span>}
+    <article className={`ec ec-${event.phase}`} style={{ ["--i" as string]: Math.min(index, 8) }}>
+      <div className="ec-top">
+        <span className="ec-top-art" aria-hidden="true" />
+        <span className={`ec-phase ${event.phase}`}>
+          {event.phase === "live" ? <span className="ctf-dot" /> : <Icon name={event.phase === "upcoming" ? "ic-cal" : "ic-check"} size={12} />}
+          {PHASE_BADGE[event.phase].label}
+        </span>
+        <span className="ec-when"><Icon name="ic-clock" size={13} />{when}</span>
+        {event.phase === "live" && <span className="ec-elapsed" aria-hidden="true"><i style={{ width: `${eventElapsedPct(event, now)}%` }} /></span>}
       </div>
 
-      {event.registered && event.phase !== "upcoming" && (
-        <div style={s(`font-size:12.5px;color:${event.reachedMinScore ? "#1f8a55" : "#4a3d6b"};font-weight:600`)}>
-          Your score: {event.myScore} pts · {event.mySolves} solved{event.reachedMinScore ? " · certificate score reached" : ""}
+      <div className="ec-body">
+        <h3 className="disp">{event.title}</h3>
+        <div className="ec-dates">{formatWhen(event.startsAt)} → {formatWhen(event.endsAt)}</div>
+        <div className="ec-stats">
+          <span><Icon name="ic-flag" size={13} />{plural(event.challengeCount, "challenge")}</span>
+          <span><Icon name="ic-users" size={13} />{plural(event.participants, "player")}</span>
+          <span><Icon name="ic-award" size={13} />Cert at {event.minScore}</span>
+          {event.collegeOnly && <span className="college"><Icon name="ic-shield" size={13} />Your college</span>}
         </div>
-      )}
 
-      {event.registered && <CardCertificate event={event} />}
+        {event.registered && event.phase !== "upcoming" && (
+          <div className="ec-score">
+            <div><b>{event.myScore} pts</b><span>{event.mySolves} solved</span></div>
+            <div className="ec-bar"><i className={event.reachedMinScore ? "done" : ""} style={{ width: `${Math.max(certPct, 2)}%` }} /></div>
+          </div>
+        )}
 
-      <div style={s(`display:flex;gap:8px;margin-top:auto;padding-top:6px`)}>
-        {!event.registered && event.phase !== "ended" ? (
-          <button type="button" className="btn btn-v btn-s" style={s(`flex:1`)} disabled={busy} onClick={() => onRegister(event)}>
-            {busy ? "Registering…" : "Register"}
-          </button>
-        ) : event.registered && event.phase !== "ended" ? (
-          <span className="btn btn-g btn-s" style={s(`flex:1;text-align:center;cursor:default;color:#1f8a55`)}>Registered</span>
-        ) : null}
-        <Link href={eventHref(event.id)} className={`btn ${event.registered && event.phase === "live" ? "btn-v" : "btn-g"} btn-s`} style={s(`flex:1;text-align:center`)}>
-          {event.phase === "live" && event.registered ? "Play" : event.phase === "ended" ? "Results" : "Details"}
-        </Link>
+        {event.registered && <CardCertificate event={event} />}
+
+        <div className="ec-actions">
+          {!event.registered && event.phase !== "ended" ? (
+            <button type="button" className="btn btn-v btn-s" disabled={busy} onClick={() => onRegister(event)}>
+              {busy ? "Registering…" : "Register"}
+            </button>
+          ) : event.registered && event.phase !== "ended" ? (
+            <span className="ec-registered"><Icon name="ic-check" size={14} />Registered</span>
+          ) : null}
+          <Link href={eventHref(event.id)} className={`btn ${event.registered && event.phase === "live" ? "btn-v" : "btn-g"} btn-s`}>
+            {event.phase === "live" && event.registered ? "Play" : event.phase === "ended" ? "Results" : "Details"}
+            <Icon name="ic-arrow" size={14} />
+          </Link>
+        </div>
       </div>
-    </div>
+    </article>
   );
 }

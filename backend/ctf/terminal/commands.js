@@ -43,22 +43,73 @@ const parseFlags = (cmd, args, allowed, long = {}) => {
     return { flags, rest };
 };
 
-// Shell wildcards (* ? [abc]) -> RegExp
-const globToRegex = (pattern, ignoreCase = false) => {
-    let source = "";
+// Shell wildcards (* ? [abc] [a-z] [!abc]) -> a matcher with .test(name).
+// Not a RegExp on purpose: "*" compiled to ".*" backtracks exponentially
+// (find / -name '*************Z' froze the whole API). This matcher is
+// O(pattern × name) whatever the pattern.
+const parseGlob = (pattern) => {
+    const tokens = [];
     for (let i = 0; i < pattern.length; i += 1) {
         const ch = pattern[i];
-        if (ch === "*") source += ".*";
-        else if (ch === "?") source += ".";
-        else if (ch === "[") {
-            const end = pattern.indexOf("]", i + 1);
-            if (end > i + 1) {
-                source += `[${pattern.slice(i + 1, end).replace(/^!/, "^").replace(/\\/g, "\\\\")}]`;
-                i = end;
-            } else source += "\\[";
-        } else source += ch.replace(/[.+^${}()|\\\]]/g, "\\$&");
+        if (ch === "*") {
+            if (tokens.length === 0 || tokens[tokens.length - 1].type !== "star") tokens.push({ type: "star" });
+        } else if (ch === "?") {
+            tokens.push({ type: "any" });
+        } else if (ch === "[") {
+            const end = pattern.indexOf("]", i + 2); // "[]...]" keeps a leading "]" literal
+            if (end === -1) {
+                tokens.push({ type: "char", ch });
+                continue;
+            }
+            let body = pattern.slice(i + 1, end);
+            const negate = body.startsWith("!") || body.startsWith("^");
+            if (negate) body = body.slice(1);
+            const ranges = [];
+            for (let j = 0; j < body.length; j += 1) {
+                if (body[j + 1] === "-" && j + 2 < body.length) {
+                    ranges.push([body[j], body[j + 2]]);
+                    j += 2;
+                } else ranges.push([body[j], body[j]]);
+            }
+            tokens.push({ type: "set", ranges, negate });
+            i = end;
+        } else {
+            tokens.push({ type: "char", ch });
+        }
     }
-    return new RegExp(`^${source}$`, ignoreCase ? "i" : "");
+    return tokens;
+};
+
+const tokenMatches = (token, c, ignoreCase) => {
+    if (token.type === "any") return true;
+    if (token.type === "char") return ignoreCase ? token.ch.toLowerCase() === c.toLowerCase() : token.ch === c;
+    const inRange = (x) => token.ranges.some(([a, b]) => x >= a && x <= b);
+    const hit = inRange(c) || (ignoreCase && (inRange(c.toLowerCase()) || inRange(c.toUpperCase())));
+    return token.negate ? !hit : hit;
+};
+
+const globToRegex = (pattern, ignoreCase = false) => {
+    const tokens = parseGlob(String(pattern));
+    return {
+        test(name) {
+            const s = String(name);
+            // Classic wildcard matching: remember the last "*" and retry from it
+            let t = 0, i = 0, star = -1, mark = 0;
+            while (i < s.length) {
+                if (t < tokens.length && tokens[t].type !== "star" && tokenMatches(tokens[t], s[i], ignoreCase)) {
+                    t += 1; i += 1;
+                } else if (t < tokens.length && tokens[t].type === "star") {
+                    star = t; mark = i; t += 1;
+                } else if (star !== -1) {
+                    t = star + 1; mark += 1; i = mark;
+                } else {
+                    return false;
+                }
+            }
+            while (t < tokens.length && tokens[t].type === "star") t += 1;
+            return t === tokens.length;
+        }
+    };
 };
 
 // The text of a readable file, or { error } in the command's own words

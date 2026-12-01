@@ -1,4 +1,7 @@
 const bcrypt = require("bcrypt");
+
+// Compared against when the admin doesn't exist, so timing stays the same
+const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", 10);
 const { sendLoginOtpEmail } = require("../../services/emailService");
 const { createLoginChallenge } = require("../../services/loginOtpService");
 
@@ -54,18 +57,12 @@ const adminLogin = async (req, res) => {
             a.username.ilike(escapeLike(cleanIdentifier))
         )).first();
 
-        if (!admin) {
-            return res.status(401).json({
-                message: "Invalid email or password"
-            });
-        }
+        // Always run bcrypt (against a dummy hash when there's no admin or no
+        // password yet), so response time doesn't reveal which admins exist
+        const hash = admin && admin.passwordHash ? admin.passwordHash : DUMMY_HASH;
+        const isPasswordCorrect = await bcrypt.compare(password, hash);
 
-        const isPasswordCorrect = await bcrypt.compare(
-            password,
-            admin.passwordHash
-        );
-
-        if (!isPasswordCorrect) {
+        if (!admin || !admin.passwordHash || !isPasswordCorrect) {
             return res.status(401).json({
                 message: "Invalid email or password"
             });

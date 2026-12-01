@@ -107,6 +107,10 @@ npm run cluster:stop                        # stop and remove them
 first admin account (the password is never hard-coded):
 
 ```bash
+npm run create-admin     # prompts for name, email, username, role and password (hidden)
+npm run admin:password   # reset an existing admin's password (signs them out everywhere)
+
+# or non-interactively:
 ADMIN_NAME="Jane Doe" ADMIN_EMAIL=jane@example.com \
 ADMIN_PASSWORD='a-long-unique-password1' ADMIN_ROLE=superior_admin \
 npm run create-admin

@@ -6,22 +6,7 @@
 # The frontend uses Next.js static export, so Netlify only needs to publish
 # the generated `frontend/out` directory. No server-side Next runtime is used.
 
-# Topic 1.1 used to have its own pages; every topic is now played by the
-# lesson player. Keeps old links and bookmarks working.
 # The NexaCorp labs moved into the CTF Arena (one page plays every challenge)
-# Group chat moved to /squads; old invite links keep their ?invite= query
-[[redirects]]
-  from = "/community/chat"
-  to = "/squads"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "/community/chat/"
-  to = "/squads"
-  status = 301
-  force = true
-
 [[redirects]]
   from = "/learn/lab-nexacorp-passive"
   to = "/arena/play?c=nexacorp-passive"
@@ -32,7 +17,3 @@
   to = "/arena/play?c=nexacorp-active"
   status = 301
 
-[[redirects]]
-  from = "/learn/modules/networking/1-1/:stage"
-  to = "/learn/modules/networking/lesson?topic=1-1&stage=:stage"
-  status = 301

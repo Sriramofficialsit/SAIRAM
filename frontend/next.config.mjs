@@ -1,5 +1,12 @@
 import { fileURLToPath } from 'node:url';
 
+// A production build without NEXT_PUBLIC_API_URL calls http://localhost:5001,
+// which only works on the build machine. Warn loudly so a deploy isn't shipped
+// pointing at localhost (set it in Netlify → Site settings → Environment).
+if (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_API_URL) {
+  console.warn('\n⚠  NEXT_PUBLIC_API_URL is not set: this build will call http://localhost:5001 for the API.\n');
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // This folder is the app root (there is another lockfile one level up)

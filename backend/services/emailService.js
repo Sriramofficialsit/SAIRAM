@@ -1,10 +1,42 @@
 const path = require("path");
+const tls = require("tls");
 const nodemailer = require("nodemailer");
 const { BACKEND_URL, FRONTEND_URL } = require("../config/env");
 
 // pool: reuse SMTP connections instead of a new handshake per email
+// Connect to Gmail over IPv4 only. nodemailer picks a random address from
+// both IPv4 and IPv6; on networks where IPv6 has no working route it waits
+// out the whole connection timeout before falling back, so startup checks
+// report "Couldn't reach Gmail's SMTP server (TIMEOUT)" and emails stall.
+const SMTP_HOST = "smtp.gmail.com";
+const SMTP_PORT = 465;
+const SMTP_CONNECT_TIMEOUT = 15000;
+
+const getIpv4Socket = (options, callback) => {
+    let done = false;
+    const finish = (err, socket) => {
+        if (done) return;
+        done = true;
+        callback(err, socket);
+    };
+    const socket = tls.connect({ host: SMTP_HOST, port: SMTP_PORT, servername: SMTP_HOST, family: 4 });
+    socket.setTimeout(SMTP_CONNECT_TIMEOUT, () => {
+        socket.destroy();
+        finish(Object.assign(new Error(`Connection to ${SMTP_HOST} timed out`), { code: "ETIMEDOUT" }));
+    });
+    socket.once("secureConnect", () => {
+        socket.setTimeout(0);
+        // Already TLS-encrypted, so nodemailer must not start TLS again
+        finish(null, { connection: socket, secured: true });
+    });
+    socket.once("error", (err) => finish(err));
+};
+
 const transporter = nodemailer.createTransport({
-    service: "gmail",
+    host: SMTP_HOST,
+    port: SMTP_PORT,
+    secure: true,
+    getSocket: getIpv4Socket,
     pool: true,
     maxConnections: 3,
 

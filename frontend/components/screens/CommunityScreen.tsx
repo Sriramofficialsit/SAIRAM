@@ -439,7 +439,7 @@ function ShareDialog({ post, onClose, onToast }: { post: Post; onClose: () => vo
       {!chat && !error && <div className="set-skel-bar" style={s(`height:40px;border-radius:10px`)} />}
       {empty && (
         <p style={s(`font-size:13px;color:#4a4560`)}>
-          You&apos;re not in any squads or conversations yet. <Link href="/squads" style={s(`color:#5b21b6;font-weight:600`)}>Open Squads</Link>
+          You&apos;re not in any squads or conversations yet.
         </p>
       )}
       {chat && !empty && (

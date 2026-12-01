@@ -153,8 +153,8 @@ function EventEditor({
         <label style={label}>Ends
           <input className="in" type="datetime-local" value={d.endsAt} onChange={(e) => set("endsAt", e.target.value)} required disabled={off("endsAt")} />
         </label>
-        <label style={label}>Certificate at score (of {total} pts)
-          <input className="in" type="number" min={0} max={total || undefined} value={d.minScore} onChange={(e) => set("minScore", e.target.value)} required disabled={off("minScore")} />
+        <label style={label}>Certificate at score (max 1000{total > 0 ? ` · challenges total ${total} pts` : ""})
+          <input className="in" type="number" min={0} max={1000} step={1} value={d.minScore} onChange={(e) => set("minScore", e.target.value)} required disabled={off("minScore")} />
         </label>
       </div>
       <label style={s(`display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;cursor:pointer`)}>

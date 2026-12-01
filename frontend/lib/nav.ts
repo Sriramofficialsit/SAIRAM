@@ -3,14 +3,12 @@ export type NavGroup = { group: string; items: NavItem[] };
 
 export const APP_NAV: NavItem[] = [
   { name: "Dashboard", icon: "ic-grid", href: "/dashboard" },
-  { name: "Learn", icon: "ic-book", href: "/learn" },
   { name: "Cyber Range", icon: "ic-term", href: "/range" },
   { name: "CTF Arena", icon: "ic-flag", href: "/ctf" },
   { name: "Red vs Blue", icon: "ic-shield", href: "/red-vs-blue" },
   { name: "Leaderboard", icon: "ic-chart", href: "/leaderboard" },
   { name: "Certifications", icon: "ic-award", href: "/certificates" },
   { name: "Community", icon: "ic-users", href: "/community" },
-  { name: "Squads", icon: "ic-msg", href: "/squads" },
 ];
 
 export const ADMIN_NAV: NavGroup[] = [

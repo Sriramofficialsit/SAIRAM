@@ -32,6 +32,9 @@ module.exports = {
             exec_mode: "cluster",
             instances,
             env: {
+                // A production env file means production: hides health details,
+                // drops the dev LAN CORS origin and enables the secret checks
+                ...(envFile ? { NODE_ENV: "production" } : {}),
                 ...fromEnvFile,
                 API_INSTANCES: String(instances)
             },

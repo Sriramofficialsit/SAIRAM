@@ -63,6 +63,30 @@ const checkEnv = (env = process.env) => {
         );
     }
 
+    // Production must not run on the development secrets committed in
+    // backend/.env: anyone with repo access could forge logins (JWT_SECRET),
+    // compute every CTF flag (CTF_FLAG_SECRET) or reach the databases.
+    if (env.NODE_ENV === "production") {
+        let committed = {};
+        try {
+            const path = require("path");
+            committed = require("dotenv").parse(require("fs").readFileSync(path.join(__dirname, "..", ".env")));
+        } catch {
+            // no committed .env next to the code: nothing to compare against
+        }
+        for (const name of ["JWT_SECRET", "CTF_FLAG_SECRET", "DB_PASSWORD", "MONGO_APP_PASSWORD", "MONGO_ROOT_PASSWORD", "SMTP_PASS"]) {
+            if (committed[name] && env[name] === committed[name]) {
+                errors.push(
+                    `${name} is the development value committed in backend/.env. Set a different one in the production env file ` +
+                    "(CYBERTHULIR_ENV_FILE, see ecosystem.config.js)"
+                );
+            }
+        }
+        if (!(env.TRUST_PROXY || "").trim()) {
+            warnings.push("TRUST_PROXY is not set. Behind a reverse proxy (nginx, a load balancer) set it to the number of proxies, or rate limits will treat every user as one client");
+        }
+    }
+
     // Email is needed for OTPs and links, but the API can run without it
     for (const name of ["SMTP_USER", "SMTP_PASS"]) {
         const value = (env[name] || "").trim();
@@ -82,7 +106,7 @@ if (!process.env.CT_SKIP_ENV_CHECK) {
     const { errors, warnings } = checkEnv();
 
     for (const warning of warnings) {
-        console.warn(`[EMAIL] ${warning}`);
+        console.warn(`${warning.startsWith("SMTP_") ? "[EMAIL]" : "[CONFIG]"} ${warning}`);
     }
 
     if (errors.length > 0) {

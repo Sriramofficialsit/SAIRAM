@@ -12,6 +12,7 @@
     "cluster:status": "pm2 status",
     "cluster:logs": "pm2 logs cyberthulir-api",
     "create-admin": "node scripts/createAdmin.js",
+    "admin:password": "node scripts/createAdmin.js --reset",
     "db:setup": "node scripts/setup.js",
     "db:reset": "node scripts/reset.js",
     "db:seed": "node scripts/seed.js",

@@ -1,229 +1,320 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { SummitBadges } from "@/components/dashboard/SummitBadges";
-import { fetchLeaderboard, type Board, type Leaderboard, type LeaderEntry } from "@/lib/leaderboard";
-import { profileHref } from "@/lib/profile";
-import { UserAvatar } from "@/components/UserAvatar";
+import { fetchLeaderboard, type Leaderboard } from "@/lib/leaderboard";
+import { eventHref, fetchEventBoard, fetchEvents, featuredEvent, timeUntil, type ArenaEvent, type EventBoard } from "@/lib/arena";
+import { useNow } from "@/components/arena/useNow";
+import { CountUp, Podium, RankList, type RankRow } from "@/components/leaderboard/RankParts";
 import "@/components/dashboard/dash.css";
 import "@/components/leaderboard/leaderboard.css";
 
-const MEDALS = [
-  { icon: "ic-crown", color: "#f5b301", height: 150, avatar: 54 },
-  { icon: "ic-medal", color: "#b8b8c8", height: 120, avatar: 46 },
-  { icon: "ic-medal", color: "#c98a52", height: 102, avatar: 46 },
+type Tab = "xp" | "ctf" | "event";
+
+const TABS: { id: Tab; icon: string; label: string }[] = [
+  { id: "xp", icon: "ic-zap", label: "XP" },
+  { id: "ctf", icon: "ic-flag", label: "Range points" },
+  { id: "event", icon: "ic-swords", label: "CTF events" },
 ];
 
-const BOARD_LABEL: Record<Board, { unit: string; ranked: string }> = {
-  xp: { unit: "XP", ranked: "Ranked by total XP from the learn path" },
-  ctf: { unit: "pts", ranked: "Ranked by Cyber Range points · ties go to whoever got there first" },
+const RANKED: Record<Tab, string> = {
+  xp: "Ranked by total XP",
+  ctf: "Ranked by Cyber Range points · ties go to whoever got there first",
+  event: "Ranked by event points · ties go to whoever got there first",
 };
 
 const fmt = (n: number) => n.toLocaleString();
-
-function Detail({ e, board }: { e: LeaderEntry; board: Board }) {
-  return <span className="lb-detail">{board === "xp" ? `LV ${e.level} · ${e.title}` : `${e.solves} solve${e.solves === 1 ? "" : "s"}`}</span>;
-}
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function LeaderboardScreen() {
-  const [board, setBoard] = useState<Board>("xp");
+  const [tab, setTab] = useState<Tab>("xp");
   const [scope, setScope] = useState("global");
   const [data, setData] = useState<Leaderboard | null>(null);
+  const [events, setEvents] = useState<ArenaEvent[] | null>(null);
+  const [eventId, setEventId] = useState("");
+  const [eventBoard, setEventBoard] = useState<EventBoard | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  const now = useNow();
 
-  const load = useCallback(() => {
+  // XP / Range boards (the Range board also feeds "Your totals" on the events tab)
+  const loadBoard = useCallback(() => {
+    const board = tab === "event" ? "ctf" : tab;
     setLoading(true);
     setError("");
-    fetchLeaderboard(board, scope)
+    fetchLeaderboard(board, tab === "event" ? "global" : scope)
       .then((d) => {
         setData(d);
-        if (d.scope !== scope) setScope(d.scope);
+        if (tab !== "event" && d.scope !== scope) setScope(d.scope);
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [board, scope]);
+  }, [tab, scope]);
+  useEffect(loadBoard, [loadBoard]);
 
-  useEffect(load, [load]);
+  // Event list, the first time the events tab opens
+  useEffect(() => {
+    if (tab !== "event" || events) return;
+    fetchEvents()
+      .then((list) => {
+        setEvents(list);
+        const started = list.filter((e) => e.phase !== "upcoming");
+        const pick = featuredEvent(started);
+        if (pick) setEventId(pick.id);
+      })
+      .catch((e: Error) => setError(e.message));
+  }, [tab, events, retry]);
 
-  const unit = BOARD_LABEL[board].unit;
-  const top = data?.entries.slice(0, 3) || [];
-  const rest = data?.entries.slice(3) || [];
-  const leader = Math.max(data?.entries[0]?.value || 0, 1);
+  // The chosen event's scoreboard, refreshed every 20 s while it's live
+  const event = events?.find((e) => e.id === eventId) || null;
+  const eventPhase = event?.phase;
+  useEffect(() => {
+    if (tab !== "event" || !eventId) return;
+    let alive = true;
+    const pull = () => fetchEventBoard(eventId).then((b) => { if (alive) setEventBoard(b || { entries: [], me: null }); });
+    setEventBoard(null);
+    pull();
+    const t = eventPhase === "live" ? setInterval(pull, 20000) : undefined;
+    return () => {
+      alive = false;
+      if (t) clearInterval(t);
+    };
+  }, [tab, eventId, eventPhase]);
+
+  // One row shape for every board
+  const rows: RankRow[] = useMemo(() => {
+    if (tab === "event") {
+      return (eventBoard?.entries || []).map((e) => ({
+        rank: e.rank, name: e.name, avatar: e.avatar, value: e.score, me: e.isMe, detail: plural(e.solves, "solve"),
+      }));
+    }
+    return (data?.entries || []).map((e) => ({
+      rank: e.rank, name: e.name, avatar: e.avatar, value: e.value, me: e.me,
+      detail: tab === "xp" ? `LV ${e.level} · ${e.title}` : plural(e.solves || 0, "solve"),
+    }));
+  }, [tab, data, eventBoard]);
+
+  const unit = tab === "xp" ? "XP" : "pts";
+  const leader = rows[0]?.value || 0;
+  const animKey = `${tab}-${scope}-${eventId}`;
   const scopeLabel = data?.scopes.find((s) => s.id === scope)?.label || "Global";
+  const players = tab === "event" ? event?.participants ?? 0 : data?.players ?? 0;
+  const myRank = tab === "event" ? eventBoard?.me?.rank : data?.me?.rank;
+  const myValue = tab === "event" ? eventBoard?.me?.score : data?.me?.value;
+  const boardEvents = (events || []).filter((e) => e.phase !== "upcoming");
+
+  const switchTab = (t: Tab) => {
+    if (t === tab) return;
+    setData(null);
+    setError("");
+    setTab(t);
+  };
+
+  const ready = tab === "event" ? Boolean(data && events) : Boolean(data);
 
   return (
     <div data-screen className="lb">
-      <div className="lb-head">
-        <div>
-          <div className="eyebrow" style={{ marginBottom: 8 }}>{scope === "global" ? "All learners" : scopeLabel}</div>
-          <h1 className="disp"><span className="grad">Leaderboard</span></h1>
-          <p className="lead">
-            {BOARD_LABEL[board].ranked}
-            {data ? ` · ${fmt(data.players)} ranked` : ""}
-          </p>
+      {/* ─── hero ─── */}
+      <header className="lb-hero">
+        <div className="lb-hero-bg" aria-hidden="true">
+          <i className="o1" /><i className="o2" /><i className="o3" />
+          <span className="lb-hero-grid" />
+          {Array.from({ length: 14 }, (_, i) => (
+            <b key={i} style={{ ["--x" as string]: `${(i * 37 + 7) % 100}%`, ["--y" as string]: `${(i * 53 + 11) % 100}%`, ["--t" as string]: `${(i % 5) * 0.7}s` }} />
+          ))}
         </div>
-        <img src="/bird-head.jpg" alt="" className="float lb-mascot" />
-      </div>
+        <div className="lb-hero-copy">
+          <div className="lb-hero-eyebrow">
+            <Icon name="ic-crown" size={14} />
+            <span>{tab === "event" ? event?.title || "CTF Arena events" : scope === "global" ? "All learners" : scopeLabel}</span>
+            {tab === "event" && event?.phase === "live" && <span className="lb-live"><i />Live</span>}
+          </div>
+          <h1 className="disp">Leader<span>board</span></h1>
+          <p>{RANKED[tab]}</p>
+        </div>
+        <div className="lb-hero-stats">
+          <div><span className="disp"><CountUp value={players} /></span><small>{tab === "event" ? "players" : "ranked"}</small></div>
+          <div><span className="disp"><CountUp value={leader} /></span><small>top {unit}</small></div>
+          <div className="mine"><span className="disp">{myRank ? <>#<CountUp value={myRank} /></> : "–"}</span><small>your rank</small></div>
+        </div>
+      </header>
 
+      {/* ─── controls ─── */}
       <div className="lb-controls">
-        <div className="lb-seg" role="tablist" aria-label="Board">
-          {(["xp", "ctf"] as Board[]).map((b) => (
-            <button key={b} type="button" role="tab" aria-selected={board === b} className={board === b ? "on" : ""} onClick={() => setBoard(b)}>
-              <Icon name={b === "xp" ? "ic-zap" : "ic-flag"} size={14} />
-              {b === "xp" ? "XP" : "CTF points"}
+        <div className="lb-seg" role="tablist" aria-label="Board" style={{ ["--n" as string]: TABS.findIndex((t) => t.id === tab) }}>
+          <span className="lb-seg-pill" aria-hidden="true" />
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => switchTab(t.id)}>
+              <Icon name={t.icon} size={14} />
+              {t.label}
             </button>
           ))}
         </div>
-        {data && data.scopes.length > 1 && (
+
+        {tab !== "event" && data && data.scopes.length > 1 && (
           <div className="lb-scopes" role="tablist" aria-label="Who to compare with">
             {data.scopes.map((s) => (
-              <button key={s.id} type="button" role="tab" aria-selected={scope === s.id} className={`btn btn-s ${scope === s.id ? "btn-v" : "btn-g"}`} onClick={() => setScope(s.id)}>
+              <button key={s.id} type="button" role="tab" aria-selected={scope === s.id} className={scope === s.id ? "on" : ""} onClick={() => setScope(s.id)}>
+                <Icon name={s.id === "global" ? "ic-globe" : "ic-users"} size={13} />
                 {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {tab === "event" && boardEvents.length > 0 && (
+          <div className="lb-scopes" role="tablist" aria-label="Event">
+            {boardEvents.map((e) => (
+              <button key={e.id} type="button" role="tab" aria-selected={eventId === e.id} className={eventId === e.id ? "on" : ""} onClick={() => setEventId(e.id)}>
+                {e.phase === "live" ? <span className="lb-dot" /> : <Icon name="ic-flag" size={13} />}
+                {e.title}
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {!data ? (
+      {!ready ? (
         error ? (
           <div className="dq-card dq-panel dq-state" role="alert">
             <Icon name="ic-x" size={18} />
             <div><b>Couldn&apos;t load the leaderboard</b><span>{error}</span></div>
-            <button type="button" className="btn btn-v btn-s" onClick={load} disabled={loading}>{loading ? "Retrying…" : "Try again"}</button>
+            <button type="button" className="btn btn-v btn-s" onClick={() => { loadBoard(); setRetry((n) => n + 1); }} disabled={loading}>{loading ? "Retrying…" : "Try again"}</button>
           </div>
         ) : (
-          <div className="dq-skel" aria-busy="true" aria-label="Loading the leaderboard"><div className="row two"><i /><i /></div></div>
+          <Skeleton />
         )
       ) : (
         <div className={`lb-grid${loading ? " lb-loading" : ""}`}>
-          <div>
-            {data.entries.length === 0 ? (
+          <div className="lb-main">
+            {tab === "event" && boardEvents.length === 0 ? (
               <div className="glass lb-empty">
-                <Icon name={board === "xp" ? "ic-zap" : "ic-flag"} size={26} />
+                <span className="lb-empty-ic"><Icon name="ic-swords" size={26} /></span>
+                <b>No event scoreboards yet</b>
+                <span>Scoreboards appear here once a CTF Arena event goes live.</span>
+                <Link href="/ctf" className="btn btn-v btn-s">Open the CTF Arena</Link>
+              </div>
+            ) : tab === "event" && !eventBoard ? (
+              <Skeleton />
+            ) : rows.length === 0 ? (
+              <div className="glass lb-empty">
+                <span className="lb-empty-ic"><Icon name={tab === "xp" ? "ic-zap" : "ic-flag"} size={26} /></span>
                 <b>No one on this board yet</b>
-                <span>{board === "xp" ? "Finish a lesson stage to earn the first XP." : "Capture a flag in the Cyber Range to score the first points."}</span>
-                <Link href={board === "xp" ? "/learn" : "/range"} className="btn btn-v btn-s">{board === "xp" ? "Start learning" : "Open the Cyber Range"}</Link>
+                <span>{tab === "event" ? "Be the first to capture a flag in this event." : tab === "xp" ? "Earn XP to take the first spot." : "Capture a flag in the Cyber Range to score the first points."}</span>
+                <Link href={tab === "event" && event ? eventHref(event.id) : "/range"} className="btn btn-v btn-s">{tab === "event" ? "Go to the event" : "Open the Cyber Range"}</Link>
               </div>
             ) : (
               <>
-                <div className="glass lb-podium">
-                  {top.map((e, i) => (
-                    <div key={`${e.name}-${i}`} className={`lb-pod${e.me ? " me" : ""}`}>
-                      <UserAvatar avatar={e.avatar} name={e.name} fallback="mascot" className="avatar" style={{ width: MEDALS[i].avatar, height: MEDALS[i].avatar }} />
-                      <Link href={profileHref(e.name)} className="disp lb-pod-name">{e.name}{e.me && " (you)"}</Link>
-                      <div className="lb-pod-val">{fmt(e.value)} {unit}</div>
-                      <Detail e={e} board={board} />
-                      <div className="card lb-pod-step" style={{ height: MEDALS[i].height }}>
-                        <Icon name={MEDALS[i].icon} size={22} style={{ stroke: MEDALS[i].color }} />
-                        <span className="disp" style={{ color: MEDALS[i].color }}>{e.rank}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {rest.length > 0 && (
-                  <div className="card lb-list">
-                    {rest.map((e, i) => {
-                      // The learner's own row, added after the top 50
-                      const gap = e.me && i === rest.length - 1 && data.entries.length > 50;
-                      return (
-                        <div key={`${e.name}-${i}`}>
-                          {gap && <div className="lb-gap" aria-hidden="true">···</div>}
-                          <div className={`lb-row${e.me ? " me" : ""}`}>
-                            <span className="lb-rank">{e.rank}</span>
-                            <span className="lb-who">
-                              <UserAvatar avatar={e.avatar} name={e.name} fallback="mascot" className="avatar" />
-                              <Link href={profileHref(e.name)} className="lb-name">{e.name}{e.me && " (you)"}</Link>
-                              <Detail e={e} board={board} />
-                            </span>
-                            <div className="bar"><i className="barfx" style={{ width: `${Math.max(Math.round((e.value / leader) * 100), 2)}%` }} /></div>
-                            <span className="lb-val">{fmt(e.value)}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <Podium rows={rows} unit={unit} animKey={animKey} />
+                {rows.length > 3 && (
+                  <RankList rows={rows.slice(3)} unit={unit} leader={leader} animKey={animKey} gapBeforeLast={rows.length > 50} />
                 )}
               </>
             )}
           </div>
 
           <aside className="lb-rail">
+            {/* standing */}
             <div className="card lb-card">
               <div className="eyebrow">Your standing</div>
-              {data.me ? (
-                <>
-                  <div className="disp lb-standing">#{data.me.rank}<small> of {fmt(data.players)}</small></div>
-                  <div className="lb-sub">
-                    {fmt(data.me.value)} {unit}
-                    {data.me.toPass ? ` · ${fmt(data.me.toPass.gap)} to pass ${data.me.toPass.name}` : " · top of this board"}
+              {myRank && myValue !== undefined ? (
+                <div className="lb-stand-row">
+                  <StandRing pct={players > 1 ? Math.round(((players - myRank) / (players - 1)) * 100) : 100} rank={myRank} />
+                  <div>
+                    <div className="lb-stand-val disp">{fmt(myValue)} {unit}</div>
+                    <div className="lb-sub">of {fmt(players)} {tab === "event" ? "players" : "ranked"}</div>
+                    {tab !== "event" && data?.me?.toPass && <div className="lb-sub">{fmt(data.me.toPass.gap)} to pass <b>{data.me.toPass.name}</b></div>}
+                    {tab !== "event" && data?.me && !data.me.toPass && <div className="lb-sub lb-top">Top of this board</div>}
+                    {tab === "event" && myRank === 1 && <div className="lb-sub lb-top">Leading the event</div>}
                   </div>
-                  {data.me.toPass && (
-                    <div className="bar" style={{ height: 8, marginTop: 12 }}>
-                      <i className="barfx" style={{ width: `${Math.round((data.me.value / (data.me.value + data.me.toPass.gap)) * 100)}%` }} />
-                    </div>
-                  )}
-                  {data.me.toTop10 !== null && <div className="lb-sub" style={{ marginTop: 8 }}>{fmt(data.me.toTop10)} {unit} to reach the top 10</div>}
-                </>
+                </div>
               ) : (
                 <>
                   <div className="disp lb-standing">–</div>
                   <div className="lb-sub">
-                    {board === "xp" ? "Earn XP on the learn path to join this board." : "Capture a flag in the Cyber Range to join this board."}
+                    {tab === "event" ? (event?.registered ? "Solve a challenge to get on the board." : "Register for the event to compete.") : tab === "xp" ? "Earn XP to join this board." : "Capture a flag in the Cyber Range to join this board."}
                   </div>
                 </>
               )}
+              {tab !== "event" && data?.me?.toTop10 != null && <div className="lb-chip"><Icon name="ic-target" size={13} />{fmt(data.me.toTop10)} {unit} to reach the top 10</div>}
             </div>
 
-            <div className="card lb-card">
-              <div className="eyebrow">Your totals</div>
-              <div className="lb-total">
-                <span className="lb-total-ic" style={{ background: "rgba(124,58,237,.12)" }}><Icon name="ic-zap" size={16} style={{ stroke: "#7c3aed" }} /></span>
-                <div>
-                  <b>{fmt(data.mine.xp)} XP</b>
-                  <span>Level {data.mine.level} · {data.mine.title}</span>
-                  <div className="bar" style={{ height: 6, marginTop: 6 }}><i className="barfx" style={{ width: `${Math.max(data.mine.levelPct, 2)}%` }} /></div>
+            {/* the chosen event, on the events tab */}
+            {tab === "event" && event && (
+              <div className="card lb-card lb-ev">
+                <div className="eyebrow">{event.phase === "live" ? "Ends in" : "Event"}</div>
+                <div className={`disp lb-ev-time${event.phase === "live" ? " live" : ""}`}>{event.phase === "live" ? timeUntil(event.endsAt, now) : "Ended"}</div>
+                <div className="lb-ev-chips">
+                  <span><Icon name="ic-flag" size={13} />{plural(event.challengeCount, "challenge")}</span>
+                  <span><Icon name="ic-award" size={13} />Certificate at {event.minScore}</span>
                 </div>
+                {event.registered && (
+                  <>
+                    <div className="lb-mini"><i style={{ width: `${event.minScore ? Math.min(100, (event.myScore / event.minScore) * 100) : 100}%` }} /></div>
+                    <div className="lb-sub">{event.reachedMinScore ? "Certificate score reached" : `${Math.max(0, event.minScore - event.myScore)} pts to your certificate`}</div>
+                  </>
+                )}
+                <Link href={eventHref(event.id)} className="btn btn-v btn-s lb-ev-btn">
+                  {event.phase === "live" && event.registered ? "Play the event" : "Open the event"} <Icon name="ic-arrow" size={14} />
+                </Link>
               </div>
-              <div className="lb-total">
-                <span className="lb-total-ic" style={{ background: "rgba(244,63,94,.12)" }}><Icon name="ic-flag" size={16} style={{ stroke: "#f43f5e" }} /></span>
-                <div>
-                  <b>{fmt(data.mine.ctfPoints)} pts</b>
-                  <span>{data.mine.ctfSolves} challenge{data.mine.ctfSolves === 1 ? "" : "s"} solved in the Cyber Range</span>
-                </div>
-              </div>
-            </div>
+            )}
 
-            <Link href="/learn" className="card lift lb-card lb-streak">
-              <span className="orb" style={{ width: 44, height: 44 }}>
-                <span className="ring" /><span className="ball" />
-                <svg viewBox="0 0 24 24" style={{ width: 18, height: 18 }}><use href="#ic-flame" /></svg>
-                <span className="base" />
-              </span>
-              <div>
-                <div className="disp" style={{ fontSize: 14, fontWeight: 600 }}>
-                  {data.mine.streak.current > 0 ? `${data.mine.streak.current}-day streak` : "Start a streak"}
+            {data && (
+              <div className="card lb-card">
+                <div className="eyebrow">Your totals</div>
+                <div className="lb-total">
+                  <span className="lb-total-ic xp"><Icon name="ic-zap" size={16} /></span>
+                  <div>
+                    <b><CountUp value={data.mine.xp} /> XP</b>
+                    <span>Level {data.mine.level} · {data.mine.title}</span>
+                    <div className="lb-mini"><i style={{ width: `${Math.max(data.mine.levelPct, 2)}%` }} /></div>
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, color: "#9a8fb5" }}>
-                  {data.mine.streak.activeToday
-                    ? "Done for today"
-                    : data.mine.streak.current > 0
-                      ? "Learn today to keep it going"
-                      : "Finish a lesson stage today"}
-                  {data.mine.streak.best > 0 ? ` · best ${data.mine.streak.best}` : ""}
+                <div className="lb-total">
+                  <span className="lb-total-ic ctf"><Icon name="ic-flag" size={16} /></span>
+                  <div>
+                    <b><CountUp value={data.mine.ctfPoints} /> pts</b>
+                    <span>{plural(data.mine.ctfSolves, "challenge")} solved in the Cyber Range</span>
+                  </div>
+                </div>
+                <div className="lb-total">
+                  <span className="lb-total-ic fire"><Icon name="ic-flame" size={16} /></span>
+                  <div>
+                    <b>{data.mine.streak.current > 0 ? `${data.mine.streak.current}-day streak` : "No streak yet"}</b>
+                    <span>{data.mine.streak.activeToday ? "Done for today" : "Play today to keep it going"}{data.mine.streak.best > 0 ? ` · best ${data.mine.streak.best}` : ""}</span>
+                  </div>
                 </div>
               </div>
-            </Link>
+            )}
           </aside>
         </div>
       )}
+    </div>
+  );
+}
 
-      <div className="dash2" style={{ marginTop: 26 }}>
-        <SummitBadges />
-      </div>
+function Skeleton() {
+  return (
+    <div className="lb-skel" aria-busy="true" aria-label="Loading the leaderboard">
+      <div className="lb-skel-pod"><i /><i /><i /></div>
+      {Array.from({ length: 5 }, (_, i) => <div key={i} className="lb-skel-row" />)}
+    </div>
+  );
+}
+
+/** Ring showing how far up the board you are (full = first) */
+function StandRing({ pct, rank }: { pct: number; rank: number }) {
+  const r = 30;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="lb-ring">
+      <svg viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r={r} className="track" />
+        <circle cx="36" cy="36" r={r} className="fill" style={{ strokeDasharray: c, ["--off" as string]: c * (1 - pct / 100), ["--c" as string]: c }} />
+      </svg>
+      <span className="disp">#{rank}</span>
     </div>
   );
 }
